@@ -24,7 +24,7 @@
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 border-b border-zinc-800 pb-6 mb-6">
       <div class="min-w-0">
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
-        <p class="text-sm text-zinc-400 mt-1">支援圖片截圖辨識（英／日／繁中）、單團巡演與音樂祭歌單，一鍵匯入 Spotify</p>
+        <p class="text-sm text-zinc-400 mt-1">支援多張截圖批次辨識（英／日／繁中）、智慧濾除雜訊，一鍵匯入 Spotify</p>
       </div>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0 flex-nowrap overflow-x-auto">
         <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs transition cursor-pointer whitespace-nowrap shrink-0">
@@ -106,41 +106,45 @@
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
       </div>
 
-      <!-- Image OCR Dropzone & Paste Area -->
+      <!-- Multi-Image OCR Dropzone & Paste Area -->
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <label class="block text-sm font-medium text-zinc-300">從歌單截圖辨識文字（選填）</label>
-          <span class="text-xs text-zinc-500">支援英／日／繁中 · 自動優化黑底白字截圖</span>
+          <label class="block text-sm font-medium text-zinc-300">從歌單截圖辨識文字（支援一次多張圖片）</label>
+          <span class="text-xs text-zinc-500">英／日／繁中 · 自動優化黑底白字</span>
         </div>
 
         <div id="imageDropZone"
           class="relative border-2 border-dashed border-zinc-700 hover:border-emerald-500/70 bg-zinc-900/60 rounded-xl p-4 transition cursor-pointer text-center">
-          <input id="imageFileInput" type="file" accept="image/*" class="hidden" />
+          <!-- 加入 multiple 支援一次選取多張截圖 -->
+          <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" />
 
           <div id="dropZonePrompt" class="py-2 space-y-1.5">
             <div class="text-sm text-zinc-200 font-medium">
-              📋 直接按 <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">⌘V</kbd> 貼上截圖，或點擊選擇圖片
+              📋 點擊一次選取<strong>多張截圖</strong>，或直接按 <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">⌘V</kbd> 連續貼上
             </div>
-            <p class="text-xs text-zinc-500">亦可將 X (Twitter) / IG 歌單截圖拖曳至此（首次載入繁中／日文模型約需 10～15 秒）</p>
+            <p class="text-xs text-zinc-500">多張圖片會依序自動辨識並合併，截圖中的時間、按讚數與心得文字會自動過濾</p>
           </div>
 
-          <!-- Image Preview & OCR Progress -->
-          <div id="ocrPreviewBox" class="hidden flex flex-col sm:flex-row items-center gap-4 text-left">
-            <img id="ocrPreviewImg" src="" alt="歌單截圖預覽" class="w-24 h-28 object-contain bg-zinc-950 rounded-lg border border-zinc-800 shrink-0" />
-            <div class="flex-1 min-w-0 space-y-2 w-full">
-              <div class="flex items-center justify-between gap-2">
-                <span id="ocrStatusText" class="text-xs font-medium text-emerald-400">準備辨識...</span>
-                <button type="button" id="clearImageBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0 whitespace-nowrap">
-                  移除圖片 / 重新上傳
+          <!-- Multi-Image Preview & OCR Progress -->
+          <div id="ocrPreviewBox" class="hidden space-y-3 text-left">
+            <div class="flex items-center justify-between gap-2">
+              <span id="ocrStatusText" class="text-xs font-medium text-emerald-400">準備辨識...</span>
+              <div class="flex items-center gap-3 shrink-0">
+                <button type="button" id="addMoreImagesBtn" class="text-xs text-emerald-400 hover:text-emerald-300 underline cursor-pointer whitespace-nowrap">
+                  + 繼續新增圖片
+                </button>
+                <button type="button" id="clearImageBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer whitespace-nowrap">
+                  清除預覽
                 </button>
               </div>
-              <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
-                <div id="ocrProgressBar" class="bg-emerald-500 h-2 transition-all duration-200" style="width: 0%"></div>
-              </div>
-              <p class="text-[11px] text-zinc-400">
-                辨識完成後文字會自動填入下方框內，建議快速核對漢字或特殊符號後再搜尋。
-              </p>
             </div>
+
+            <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
+              <div id="ocrProgressBar" class="bg-emerald-500 h-2 transition-all duration-200" style="width: 0%"></div>
+            </div>
+
+            <!-- 多張縮圖橫向捲動列 -->
+            <div id="ocrThumbnailStrip" class="flex items-center gap-2.5 overflow-x-auto pb-1"></div>
           </div>
         </div>
       </div>
@@ -148,11 +152,15 @@
       <!-- Setlist Textarea -->
       <div>
         <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-          <label class="block text-sm font-medium text-zinc-300">歌單文字內容（可直接貼上文字，或由上方圖片自動辨識填入）</label>
-          <div class="flex items-center gap-4">
+          <label class="block text-sm font-medium text-zinc-300">歌單文字內容（可直接貼上，或由上方多張圖片自動辨識填入）</label>
+          <div class="flex items-center gap-3 sm:gap-4">
+            <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer whitespace-nowrap" title="自動過濾手機狀態列時間、社群按讚數字、網址、@帳號與長句心得">
+              <input id="noiseFilterCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
+              智慧濾除雜訊
+            </label>
             <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer whitespace-nowrap">
               <input id="dedupeCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
-              自動去除重複曲目
+              去除重複曲目
             </label>
             <button type="button" id="clearTextBtn" class="text-xs text-zinc-500 hover:text-zinc-300 underline cursor-pointer whitespace-nowrap">
               清空文字
@@ -160,7 +168,7 @@
           </div>
         </div>
         <textarea id="setlistInput" rows="10"
-          placeholder="貼上歌單文字，或在上方貼上／選擇歌單截圖自動轉文字：&#10;&#10;單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;【落日飛車】&#10;01. My Jinji"
+          placeholder="貼上歌單文字，或在上方一次選取多張歌單截圖自動轉文字：&#10;&#10;單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;【落日飛車】&#10;01. My Jinji"
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
@@ -180,7 +188,7 @@
         </div>
       </div>
 
-      <!-- Clean Text Output Preview Box (免登入純文字整理預覽) -->
+      <!-- Clean Text Output Preview Box -->
       <div id="cleanTextPreviewBox" class="hidden bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <span id="cleanTextSummary" class="text-xs font-semibold text-emerald-400">整理後的純文字歌單（已複製到剪貼簿）</span>
@@ -266,7 +274,7 @@
   </div>
 
   <script>
-    // ====== 0. 動態產生 PWA App Icon 與 Web App Manifest（免額外圖檔） ======
+    // ====== 0. 動態產生 PWA App Icon 與 Web App Manifest ======
     (function initPwaAssets() {
       try {
         const canvas = document.createElement('canvas');
@@ -274,18 +282,15 @@
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        // 深色圓角底
         ctx.fillStyle = '#09090b';
         ctx.fillRect(0, 0, 512, 512);
 
-        // 翡翠綠外框光環
         ctx.strokeStyle = '#10b981';
         ctx.lineWidth = 24;
         ctx.beginPath();
         ctx.roundRect(44, 44, 424, 424, 96);
         ctx.stroke();
 
-        // 中央五條音浪律動柱狀圖
         ctx.fillStyle = '#34d399';
         const bars = [
           { x: 136, h: 120 },
@@ -422,24 +427,33 @@
       }
     });
 
-    // ====== 2. 圖片貼上 / 上傳 OCR 辨識（英文 + 日文 + 繁體中文） ======
+    // ====== 2. 多圖片批次排隊 OCR 辨識（英文 + 日文 + 繁體中文） ======
     const imageDropZone = document.getElementById('imageDropZone');
     const imageFileInput = document.getElementById('imageFileInput');
     const dropZonePrompt = document.getElementById('dropZonePrompt');
     const ocrPreviewBox = document.getElementById('ocrPreviewBox');
-    const ocrPreviewImg = document.getElementById('ocrPreviewImg');
+    const ocrThumbnailStrip = document.getElementById('ocrThumbnailStrip');
     const ocrStatusText = document.getElementById('ocrStatusText');
     const ocrProgressBar = document.getElementById('ocrProgressBar');
     const setlistInput = document.getElementById('setlistInput');
+
+    let isOcrRunning = false;
+    let ocrFileQueue = [];
 
     imageDropZone.addEventListener('click', (e) => {
       if (e.target.id === 'clearImageBtn') return;
       imageFileInput.click();
     });
 
+    document.getElementById('addMoreImagesBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      imageFileInput.click();
+    });
+
     imageFileInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        processImageFile(e.target.files[0]);
+      if (e.target.files && e.target.files.length > 0) {
+        enqueueImageFiles(Array.from(e.target.files));
+        imageFileInput.value = '';
       }
     });
 
@@ -455,29 +469,32 @@
     imageDropZone.addEventListener('drop', (e) => {
       e.preventDefault();
       imageDropZone.classList.remove('border-emerald-500', 'bg-zinc-900');
-      const file = e.dataTransfer?.files?.[0];
-      if (file && file.type.startsWith('image/')) {
-        processImageFile(file);
+      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
+      if (files.length > 0) {
+        enqueueImageFiles(files);
       }
     });
 
     window.addEventListener('paste', (e) => {
       const items = e.clipboardData?.items;
       if (!items) return;
+      const pastedImages = [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
-          e.preventDefault();
           const file = item.getAsFile();
-          if (file) processImageFile(file);
-          break;
+          if (file) pastedImages.push(file);
         }
+      }
+      if (pastedImages.length > 0) {
+        e.preventDefault();
+        enqueueImageFiles(pastedImages);
       }
     });
 
     document.getElementById('clearImageBtn').addEventListener('click', (e) => {
       e.stopPropagation();
-      imageFileInput.value = '';
-      ocrPreviewImg.src = '';
+      ocrFileQueue = [];
+      ocrThumbnailStrip.innerHTML = '';
       ocrPreviewBox.classList.add('hidden');
       dropZonePrompt.classList.remove('hidden');
       ocrProgressBar.style.width = '0%';
@@ -538,59 +555,90 @@
         .join('\n');
     }
 
-    async function processImageFile(file) {
+    // 將多張圖片加入佇列並依序辨識（共用同一個 Tesseract Worker 加速批次處理）
+    function enqueueImageFiles(files) {
       if (typeof Tesseract === 'undefined') {
         return showStatus('OCR 引擎尚未載入完成，請稍候兩秒再試一次。', 'error');
       }
 
-      const previewUrl = URL.createObjectURL(file);
-      ocrPreviewImg.src = previewUrl;
       dropZonePrompt.classList.add('hidden');
       ocrPreviewBox.classList.remove('hidden');
-      ocrProgressBar.style.width = '5%';
-      ocrStatusText.className = 'text-xs font-medium text-emerald-400';
-      ocrStatusText.textContent = '正在優化圖片對比度...';
       hideStatus();
 
-      try {
-        const processedDataUrl = await preprocessImageForOCR(file);
+      for (const file of files) {
+        const thumbUrl = URL.createObjectURL(file);
+        const thumbWrapper = document.createElement('div');
+        thumbWrapper.className = 'relative shrink-0 group';
+        thumbWrapper.innerHTML = `
+          <img src="${thumbUrl}" alt="" class="w-16 h-20 object-cover rounded-lg border border-zinc-700 bg-zinc-950" />
+          <span class="badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-zinc-900/90 text-zinc-300 border border-zinc-700">排隊中</span>
+        `;
+        ocrThumbnailStrip.appendChild(thumbWrapper);
+        ocrFileQueue.push({ file, badgeEl: thumbWrapper.querySelector('.badge') });
+      }
 
-        const worker = await Tesseract.createWorker(['eng', 'jpn', 'chi_tra'], 1, {
+      if (!isOcrRunning) {
+        runOcrQueue();
+      }
+    }
+
+    async function runOcrQueue() {
+      if (ocrFileQueue.length === 0) return;
+      isOcrRunning = true;
+      ocrStatusText.className = 'text-xs font-medium text-emerald-400';
+      ocrStatusText.textContent = '正在載入英／日／繁中辨識模型...';
+      ocrProgressBar.style.width = '10%';
+
+      let worker = null;
+      let processedCount = 0;
+
+      try {
+        worker = await Tesseract.createWorker(['eng', 'jpn', 'chi_tra'], 1, {
           logger: (m) => {
             if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
-              ocrStatusText.textContent = '正在下載英／日／繁中辨識模型（首次約 10～15 秒）...';
-              ocrProgressBar.style.width = `${Math.max(15, Math.round((m.progress || 0) * 50))}%`;
+              ocrStatusText.textContent = '正在下載辨識模型（首次約 10～15 秒，多圖共用一次）...';
+              ocrProgressBar.style.width = `${Math.max(15, Math.round((m.progress || 0) * 40))}%`;
             } else if (m.status === 'recognizing text') {
-              const pct = 50 + Math.round((m.progress || 0) * 50);
-              ocrStatusText.textContent = `正在辨識歌單文字 (${Math.round((m.progress || 0) * 100)}%)...`;
+              const pct = 40 + Math.round((m.progress || 0) * 60);
               ocrProgressBar.style.width = `${pct}%`;
             }
           },
         });
 
-        const { data } = await worker.recognize(processedDataUrl);
-        await worker.terminate();
+        while (ocrFileQueue.length > 0) {
+          const item = ocrFileQueue.shift();
+          processedCount++;
+          item.badgeEl.textContent = '辨識中...';
+          item.badgeEl.className = 'badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600';
+          ocrStatusText.textContent = `正在辨識第 ${processedCount} 張截圖（剩餘 ${ocrFileQueue.length} 張）...`;
 
-        const cleaned = cleanOcrText(data.text || '');
+          const processedDataUrl = await preprocessImageForOCR(item.file);
+          const { data } = await worker.recognize(processedDataUrl);
+          const cleaned = cleanOcrText(data.text || '');
+
+          if (cleaned) {
+            setlistInput.value = setlistInput.value.trim()
+              ? `${setlistInput.value.trim()}\n${cleaned}`
+              : cleaned;
+            item.badgeEl.textContent = '✓ 完成';
+            item.badgeEl.className = 'badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-zinc-950 font-bold';
+          } else {
+            item.badgeEl.textContent = '無文字';
+            item.badgeEl.className = 'badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-900 text-rose-200';
+          }
+        }
+
         ocrProgressBar.style.width = '100%';
-
-        if (!cleaned) {
-          ocrStatusText.className = 'text-xs font-medium text-rose-400';
-          ocrStatusText.textContent = '未能從圖片中辨識出文字，請確認圖片清晰度';
-          return;
-        }
-
-        if (setlistInput.value.trim()) {
-          setlistInput.value = `${setlistInput.value.trim()}\n\n${cleaned}`;
-        } else {
-          setlistInput.value = cleaned;
-        }
-
-        ocrStatusText.textContent = '✅ 辨識完成！文字已填入下方歌單欄';
-        showStatus('圖片歌單已轉成文字！可直接點「僅整理並複製純文字」或「解析歌單並搜尋 Spotify 曲目」。', 'success');
+        ocrStatusText.textContent = `✅ 全部 ${processedCount} 張截圖辨識完成！已合併填入下方歌單欄`;
+        showStatus(`已完成 ${processedCount} 張截圖辨識！系統將自動過濾穿插的非歌單雜訊，可直接點「僅整理並複製純文字」或「解析歌單並搜尋 Spotify 曲目」。`, 'success');
       } catch (err) {
         ocrStatusText.className = 'text-xs font-medium text-rose-400';
-        ocrStatusText.textContent = '辨識失敗：' + err.message;
+        ocrStatusText.textContent = '辨識發生錯誤：' + err.message;
+      } finally {
+        if (worker) {
+          try { await worker.terminate(); } catch {}
+        }
+        isOcrRunning = false;
       }
     }
 
@@ -768,8 +816,31 @@
       });
     });
 
-    // ====== 4. 支援多樂團與音樂祭的智慧 Setlist 解析器 ======
-    function parseSetlist(rawText, defaultArtist = '', dedupe = true) {
+    // ====== 4. 智慧雜訊過濾 + 多樂團 Setlist 解析器 ======
+    function isNoiseLine(line) {
+      // 1) 網址、@帳號、#Hashtag（非標題型）
+      if (/https?:\/\/|www\.|^@/i.test(line)) return true;
+      // 2) 手機狀態列時間或電量（例如 "22:11", "11:47 4G 55", "4G 85%"）
+      if (/^\d{1,2}:\d{2}(\s|$)/.test(line)) return true;
+      if (/^(?:4G|5G|LTE|Wi-?Fi|\d{1,3}%)\s*$/i.test(line)) return true;
+      // 3) 純數字或純符號（例如按讚數 "433"、"127"、"..."）
+      if (/^[\d\s,\.\/\-–—:;•·|]+$/.test(line)) return true;
+      // 4) 常見日期或巡演場次資訊行（例如 "2026.12.09", "2026/12/9", "2026年12月9日"）
+      if (/^20\d{2}[\.\/年\-]\d{1,2}[\.\/月\-]\d{1,2}/.test(line)) return true;
+      // 5) 社群互動關鍵字或場館/開演時間雜訊
+      if (/^(?:OPEN|START|ADV|DOOR|TICKET|SET\s*LIST|セトリ|セットリスト)\s*[:：\/]/i.test(line)) return true;
+      if (/(?:いいね|リポスト|返信|表示|件の返信|Views|Reposts|Likes|Bookmarks)$/i.test(line)) return true;
+      // 6) 單一無意義英文字母或 1 字元 OCR 誤判雜訊（排除單字歌名如「命」「風」「愛」等有意義漢字，過濾純符號/單個英數字）
+      if (/^[a-zA-Z0-9]$/.test(line)) return true;
+      // 7) 過長的句子（通常是推文心得或現場 Repo，而非歌名）
+      if (line.length > 65) return true;
+      // 8) 含有句號、驚嘆號結尾的完整心得長句（超過 22 字且以 。！!？? 結尾）
+      if (line.length > 22 && /[。！!？?]$/.test(line)) return true;
+
+      return false;
+    }
+
+    function parseSetlist(rawText, defaultArtist = '', dedupe = true, filterNoise = true) {
       const lines = rawText.split(/\r?\n/);
       const parsedItems = [];
       const seen = new Set();
@@ -779,6 +850,7 @@
         let line = rawLine.trim();
         if (!line) continue;
 
+        // 偵測樂團段落標題：【Hi-STANDARD】、[MONOEYES]、=== ELLEGARDEN ===、# ELLEGARDEN
         const bracketMatch = line.match(/^(?:【(.+?)】|\[(.+?)\]|={2,}\s*(.+?)\s*={2,}|#\s*(.+))$/);
         if (bracketMatch) {
           const headerText = (bracketMatch[1] || bracketMatch[2] || bracketMatch[3] || bracketMatch[4] || '').trim();
@@ -788,14 +860,22 @@
           continue;
         }
 
+        // 排除 SE、Encore、MC 等非曲目行
         if (/^(SE|EN|ENCORE|MC|W-ENCORE)[\.\s:：\d]*$/i.test(line)) continue;
         if (/^SE[\.\s:：]/i.test(line)) continue;
 
+        // 智慧雜訊過濾（在剝除編號前先檢查一次時間/日期/數字雜訊）
+        if (filterNoise && isNoiseLine(line)) continue;
+
+        // 移除開頭編號 (例如 "01.", "1)", "12 ", "M1.")
         line = line.replace(/^M?\d+[\.\)\-:\s]+/i, '').trim();
+
+        // 移除半形與全形括號內的現場備註
         line = line.replace(/\s*[\(（][^\)）]*[\)）]\s*/g, ' ').trim();
         line = line.replace(/[\/／]+$/, '').trim();
 
         if (!line) continue;
+        if (filterNoise && isNoiseLine(line)) continue;
 
         let trackName = line;
         let trackArtist = currentSectionArtist;
@@ -829,18 +909,18 @@
       const defaultArtist = document.getElementById('artistInput').value.trim();
       const rawText = setlistInput.value;
       const dedupe = document.getElementById('dedupeCheckbox').checked;
+      const filterNoise = document.getElementById('noiseFilterCheckbox').checked;
       const includeNumber = document.getElementById('includeNumberCheckbox').checked;
 
       if (!rawText.trim()) {
         return showStatus('請先貼上歌單文字或上傳歌單截圖', 'error');
       }
 
-      const items = parseSetlist(rawText, defaultArtist, dedupe);
+      const items = parseSetlist(rawText, defaultArtist, dedupe, filterNoise);
       if (items.length === 0) {
-        return showStatus('解析不到有效曲目，請確認歌單格式', 'error');
+        return showStatus('解析不到有效曲目，請確認歌單格式（或嘗試取消勾選「智慧濾除雜訊」）', 'error');
       }
 
-      // 判斷是否為多團歌單（存在不同演出者）
       const distinctArtists = new Set(items.map((i) => i.artistName).filter(Boolean));
       const isMultiArtist = distinctArtists.size > 1;
 
@@ -931,12 +1011,13 @@
       const defaultArtist = document.getElementById('artistInput').value.trim();
       const rawText = setlistInput.value;
       const dedupe = document.getElementById('dedupeCheckbox').checked;
+      const filterNoise = document.getElementById('noiseFilterCheckbox').checked;
 
       if (!rawText.trim()) {
         return showStatus('請貼上歌單文字或上傳歌單截圖', 'error');
       }
 
-      const items = parseSetlist(rawText, defaultArtist, dedupe);
+      const items = parseSetlist(rawText, defaultArtist, dedupe, filterNoise);
       if (items.length === 0) {
         return showStatus('解析不到有效曲目，請確認歌單格式', 'error');
       }
