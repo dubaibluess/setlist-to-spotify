@@ -2,8 +2,19 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Setlist to Spotify</title>
+
+  <!-- PWA & iOS / Android 主畫面全螢幕 Web App 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Setlist" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#09090b" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" />
+  <link id="faviconLink" rel="icon" type="image/png" />
+  <link id="manifestLink" rel="manifest" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
@@ -153,9 +164,38 @@
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
-      <button id="searchBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-zinc-500 text-zinc-950 font-bold py-3 rounded-xl text-sm transition cursor-pointer">
-        解析歌單並搜尋 Spotify 曲目
-      </button>
+      <!-- Action Buttons: Search Spotify OR Clean & Copy Text Only -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="searchBtn" class="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-zinc-500 text-zinc-950 font-bold py-3 px-4 rounded-xl text-sm transition cursor-pointer">
+          解析歌單並搜尋 Spotify 曲目
+        </button>
+        <div class="flex items-center gap-2 bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 sm:py-0 shrink-0">
+          <button id="cleanCopyBtn" type="button" class="flex-1 sm:flex-initial text-zinc-200 hover:text-emerald-400 font-semibold text-xs sm:text-sm py-1.5 transition cursor-pointer whitespace-nowrap">
+            📋 僅整理並複製純文字
+          </button>
+          <label class="inline-flex items-center text-[11px] text-zinc-400 cursor-pointer border-l border-zinc-800 pl-2.5 whitespace-nowrap" title="輸出純文字時是否加上 01. 02. 編號">
+            <input id="includeNumberCheckbox" type="checkbox" checked class="mr-1 accent-emerald-500" />
+            含編號
+          </label>
+        </div>
+      </div>
+
+      <!-- Clean Text Output Preview Box (免登入純文字整理預覽) -->
+      <div id="cleanTextPreviewBox" class="hidden bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="cleanTextSummary" class="text-xs font-semibold text-emerald-400">整理後的純文字歌單（已複製到剪貼簿）</span>
+          <div class="flex items-center gap-3 shrink-0">
+            <button id="copyCleanTextAgainBtn" type="button" class="text-xs text-zinc-300 hover:text-emerald-400 underline cursor-pointer whitespace-nowrap">
+              再次複製
+            </button>
+            <button id="closeCleanTextBoxBtn" type="button" class="text-xs text-zinc-500 hover:text-zinc-300 cursor-pointer">
+              ✕
+            </button>
+          </div>
+        </div>
+        <textarea id="cleanTextOutput" rows="7" readonly
+          class="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs font-mono text-zinc-200 focus:outline-none"></textarea>
+      </div>
     </section>
 
     <!-- Results Section -->
@@ -226,6 +266,66 @@
   </div>
 
   <script>
+    // ====== 0. 動態產生 PWA App Icon 與 Web App Manifest（免額外圖檔） ======
+    (function initPwaAssets() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // 深色圓角底
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // 翡翠綠外框光環
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 24;
+        ctx.beginPath();
+        ctx.roundRect(44, 44, 424, 424, 96);
+        ctx.stroke();
+
+        // 中央五條音浪律動柱狀圖
+        ctx.fillStyle = '#34d399';
+        const bars = [
+          { x: 136, h: 120 },
+          { x: 188, h: 210 },
+          { x: 240, h: 270 },
+          { x: 292, h: 180 },
+          { x: 344, h: 110 },
+        ];
+        bars.forEach((b) => {
+          const y = (512 - b.h) / 2;
+          ctx.beginPath();
+          ctx.roundRect(b.x, y, 32, b.h, 16);
+          ctx.fill();
+        });
+
+        const iconDataUrl = canvas.toDataURL('image/png');
+        document.getElementById('appleTouchIcon').href = iconDataUrl;
+        document.getElementById('faviconLink').href = iconDataUrl;
+
+        const manifest = {
+          name: 'Setlist to Spotify',
+          short_name: 'Setlist',
+          start_url: window.location.pathname,
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable',
+            },
+          ],
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        document.getElementById('manifestLink').href = URL.createObjectURL(manifestBlob);
+      } catch {}
+    })();
+
     // ====== 1. 預設 Client ID 與初始化設定 ======
     const DEFAULT_CLIENT_ID = '846d74abba87474d8ff8336bafd85e5d';
 
@@ -487,7 +587,7 @@
         }
 
         ocrStatusText.textContent = '✅ 辨識完成！文字已填入下方歌單欄';
-        showStatus('圖片歌單已轉成文字！請快速檢查下方內容（若有誤字可直接修改），確認後點擊「解析歌單並搜尋 Spotify 曲目」。', 'success');
+        showStatus('圖片歌單已轉成文字！可直接點「僅整理並複製純文字」或「解析歌單並搜尋 Spotify 曲目」。', 'success');
       } catch (err) {
         ocrStatusText.className = 'text-xs font-medium text-rose-400';
         ocrStatusText.textContent = '辨識失敗：' + err.message;
@@ -723,6 +823,64 @@
       }
       return parsedItems;
     }
+
+    // ====== 4.5 免登入一鍵整理並複製純文字歌單 ======
+    async function generateAndCopyCleanText() {
+      const defaultArtist = document.getElementById('artistInput').value.trim();
+      const rawText = setlistInput.value;
+      const dedupe = document.getElementById('dedupeCheckbox').checked;
+      const includeNumber = document.getElementById('includeNumberCheckbox').checked;
+
+      if (!rawText.trim()) {
+        return showStatus('請先貼上歌單文字或上傳歌單截圖', 'error');
+      }
+
+      const items = parseSetlist(rawText, defaultArtist, dedupe);
+      if (items.length === 0) {
+        return showStatus('解析不到有效曲目，請確認歌單格式', 'error');
+      }
+
+      // 判斷是否為多團歌單（存在不同演出者）
+      const distinctArtists = new Set(items.map((i) => i.artistName).filter(Boolean));
+      const isMultiArtist = distinctArtists.size > 1;
+
+      const formattedLines = items.map((item, index) => {
+        const numPrefix = includeNumber ? `${String(index + 1).padStart(2, '0')}. ` : '';
+        const artistSuffix = isMultiArtist && item.artistName ? ` - ${item.artistName}` : '';
+        return `${numPrefix}${item.trackName}${artistSuffix}`;
+      });
+
+      const headerLine = !isMultiArtist && defaultArtist ? `${defaultArtist} Setlist\n` : '';
+      const finalOutput = `${headerLine}${formattedLines.join('\n')}`;
+
+      const outputArea = document.getElementById('cleanTextOutput');
+      outputArea.value = finalOutput;
+      document.getElementById('cleanTextSummary').textContent = `整理後的純文字歌單（共 ${items.length} 首，已複製到剪貼簿）`;
+      document.getElementById('cleanTextPreviewBox').classList.remove('hidden');
+
+      try {
+        await navigator.clipboard.writeText(finalOutput);
+        showStatus(`已整理完成（共 ${items.length} 首）並自動複製到剪貼簿，可直接貼到社群或備忘錄！`, 'success');
+      } catch {
+        showStatus(`已整理完成（共 ${items.length} 首），請從下方文字框複製內容。`, 'success');
+      }
+    }
+
+    document.getElementById('cleanCopyBtn').addEventListener('click', generateAndCopyCleanText);
+    document.getElementById('includeNumberCheckbox').addEventListener('change', () => {
+      if (!document.getElementById('cleanTextPreviewBox').classList.contains('hidden')) {
+        generateAndCopyCleanText();
+      }
+    });
+    document.getElementById('copyCleanTextAgainBtn').addEventListener('click', async () => {
+      const text = document.getElementById('cleanTextOutput').value;
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      showStatus('已再次複製整理後的純文字歌單！', 'success');
+    });
+    document.getElementById('closeCleanTextBoxBtn').addEventListener('click', () => {
+      document.getElementById('cleanTextPreviewBox').classList.add('hidden');
+    });
 
     // ====== 5. Spotify 多候選版本搜尋比對 ======
     async function searchCandidatesOnSpotify(trackName, artistName, token) {
