@@ -34,7 +34,7 @@
           <p class="text-xs text-zinc-400 mt-0.5">每個人的帳號需綁定自己的 Client ID（設定一次後會自動記住）</p>
         </div>
         <button id="resetDefaultBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0">
-          恢復預設 ID
+          清除自訂 ID（恢復預設）
         </button>
       </div>
 
@@ -151,20 +151,29 @@
       window.history.replaceState({}, document.title, REDIRECT_URI);
     }
 
-    function getActiveClientId() {
+    function getCustomClientId() {
       const stored = localStorage.getItem('spotify_client_id');
-      if (stored && stored.trim()) return stored.trim();
-      if (DEFAULT_CLIENT_ID && !DEFAULT_CLIENT_ID.includes('請在這裡')) return DEFAULT_CLIENT_ID.trim();
-      return '';
+      return stored && stored.trim() ? stored.trim() : '';
+    }
+
+    function getActiveClientId() {
+      const custom = getCustomClientId();
+      if (custom) return custom;
+      return DEFAULT_CLIENT_ID ? DEFAULT_CLIENT_ID.trim() : '';
     }
 
     function syncSetupUI() {
-      const currentCid = getActiveClientId();
-      clientIdInput.value = currentCid;
-      if (currentCid) {
+      // 輸入框僅顯示使用者自行設定的 ID；若未自訂則保持空白
+      const customCid = getCustomClientId();
+      clientIdInput.value = customCid;
+
+      if (customCid) {
         bookmarkBox.classList.remove('hidden');
       } else {
         bookmarkBox.classList.add('hidden');
+      }
+
+      if (!getActiveClientId()) {
         setupPanel.classList.remove('hidden');
       }
     }
@@ -182,7 +191,7 @@
     });
 
     document.getElementById('copyBookmarkBtn').addEventListener('click', async () => {
-      const cid = getActiveClientId();
+      const cid = getCustomClientId();
       if (!cid) return;
       const personalUrl = `${REDIRECT_URI}?cid=${encodeURIComponent(cid)}`;
       await navigator.clipboard.writeText(personalUrl);
@@ -192,7 +201,7 @@
     document.getElementById('resetDefaultBtn').addEventListener('click', () => {
       localStorage.removeItem('spotify_client_id');
       syncSetupUI();
-      showStatus('已恢復為網站預設 Client ID', 'success');
+      showStatus('已清除自訂 ID，恢復使用網站預設設定', 'success');
     });
 
     document.getElementById('saveAndLoginBtn').addEventListener('click', () => {
