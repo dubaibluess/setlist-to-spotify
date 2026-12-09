@@ -1,6 +1,6 @@
 # Setlist to Spotify
 
-一個免後端伺服器（Serverless）、純前端運行的演唱會歌單轉換工具。支援從社群軟體貼上純文字 Setlist，或直接上傳／貼上演出歌單截圖進行英日文 OCR 辨識，自動清洗雜訊並一鍵建立或匯入至 Spotify 播放清單。
+一個免後端伺服器（Serverless）、純前端運行的演唱會歌單轉換工具。支援從社群軟體貼上純文字 Setlist，或直接上傳／貼上演出歌單截圖進行英、日、繁體中文三語 OCR 辨識，自動清洗雜訊並一鍵建立或匯入至 Spotify 播放清單。
 
 * **線上使用網址**：https://dubaibluess.github.io/setlist-to-spotify/
 * **GitHub 專案儲存庫**：https://github.com/dubaibluess/setlist-to-spotify
@@ -10,13 +10,13 @@
 ## 主要功能
 
 * **純前端安全授權（PKCE OAuth）**：無需架設後端伺服器，透過 Spotify 官方 Authorization Code with PKCE 流程安全登入並操作歌單，Token 僅儲存於使用者本機瀏覽器。
-* **歌單截圖 OCR 自動辨識**：內建 Tesseract.js（支援 `eng + jpn` 雙語模型），支援 `Ctrl+V` / `⌘V` 剪貼簿直接貼上截圖、拖曳或手機相簿選圖；針對深色模式（黑底白字）截圖自動進行反相與高對比前處理。
-* **日搖／現場 Setlist 智慧清洗**：
+* **歌單截圖三語 OCR 自動辨識**：內建 Tesseract.js（支援 `eng + jpn + chi_tra` 英文、日文、繁體中文三語模型），支援 `Ctrl+V` / `⌘V` 剪貼簿直接貼上截圖、拖曳或手機相簿選圖；針對深色模式（黑底白字）截圖自動進行反相與高對比前處理，並自動清理中、日文字元間的多餘空格。
+* **日搖／華語／現場 Setlist 智慧清洗**：
   * 自動過濾入場曲（`SE.`）、安可標記（`en.`、`en.2`、`Encore`）、`MC` 等非曲目行。
   * 自動剝除曲目編號（`01.`、`M1.`）及括號內的現場筆記（如 `(Bメロで間違えてやり直し)`）。
   * 支援一鍵去除重複演奏曲目。
 * **單團專場與音樂祭多團模式**：
-  * 支援分段標題切換演出樂團（如 `【Hi-STANDARD】`、`[MONOEYES]`、`# ELLEGARDEN`）。
+  * 支援分段標題切換演出樂團（如 `【Hi-STANDARD】`、`[MONOEYES]`、`【落日飛車】`）。
   * 支援單行指定樂團格式（如 `歌名 - 樂團名` 或 `樂團名 / 歌名`）。
 * **精準搜尋與版本微調**：
   * 雙輪比對策略（精準欄位比對 + 寬鬆關鍵字補充），每首曲目提供最多 6 個候選版本下拉選單（含專輯名稱與年份），方便避開 Live 版或精選輯、鎖定原始錄音室專輯版本。
@@ -47,5 +47,5 @@
 
 * **Frontend**: HTML5, Vanilla JavaScript (ES6+), Tailwind CSS (CDN)
 * **Authentication**: Spotify Web API — Authorization Code Flow with PKCE
-* **OCR Engine**: Tesseract.js v5 (`eng` + `jpn`) + HTML5 Canvas 影像前處理（灰階化、深色背景自動反相、對比度增強）
+* **OCR Engine**: Tesseract.js v5 (`eng` + `jpn` + `chi_tra`) + HTML5 Canvas 影像前處理（灰階化、深色背景自動反相、對比度增強）
 * **Hosting**: GitHub Pages
