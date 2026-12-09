@@ -12,7 +12,7 @@
     <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-800 pb-6 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
-        <p class="text-sm text-zinc-400 mt-1">貼上演出歌單文字，自動清洗並一鍵建立 Spotify 播放清單</p>
+        <p class="text-sm text-zinc-400 mt-1">支援單團巡演與音樂祭拼盤歌單，自動清洗並匯入 Spotify</p>
       </div>
       <div class="flex items-center gap-2.5">
         <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3.5 py-2 rounded-full text-xs transition cursor-pointer">
@@ -77,28 +77,26 @@
 
     <!-- Input Form -->
     <section class="space-y-4 mb-8">
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label class="block text-sm font-medium text-zinc-300 mb-1">演出樂團 / 藝人名稱（必填，提高比對準確率）</label>
-          <input id="artistInput" type="text" placeholder="例如：ELLEGARDEN"
-            class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
-        </div>
-        <div>
-          <label class="block text-sm font-medium text-zinc-300 mb-1">新歌單名稱</label>
-          <input id="playlistNameInput" type="text" placeholder="例如：ELLEGARDEN Live Setlist"
-            class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
-        </div>
+      <div>
+        <label class="block text-sm font-medium text-zinc-300 mb-1">
+          預設演出樂團 / 藝人名稱（選填；若為音樂祭多團歌單可留空）
+        </label>
+        <input id="artistInput" type="text" placeholder="單團專場請填例如：ELLEGARDEN（多團拼盤可留空並於下方標註團名）"
+          class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
       </div>
 
       <div>
-        <div class="flex justify-between items-center mb-1">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
           <label class="block text-sm font-medium text-zinc-300">貼上原始歌單文字</label>
-          <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer">
-            <input id="dedupeCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
-            自動去除重複曲目
-          </label>
+          <div class="flex items-center gap-4">
+            <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer">
+              <input id="dedupeCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
+              自動去除重複曲目
+            </label>
+          </div>
         </div>
-        <textarea id="setlistInput" rows="10" placeholder="SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;..."
+        <textarea id="setlistInput" rows="10"
+          placeholder="單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例（支援分段標題或單行指定）：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;02. MY FIRST KISS&#10;&#10;【MONOEYES】&#10;01. My Instant Song&#10;或單行寫：風の日 - ELLEGARDEN"
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
@@ -109,23 +107,65 @@
 
     <!-- Results Section -->
     <section id="resultSection" class="hidden space-y-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-zinc-800 pt-6">
-        <div>
-          <h2 class="text-lg font-bold text-zinc-100">比對結果預覽</h2>
-          <p id="matchSummary" class="text-xs text-zinc-400"></p>
+      <div class="border-t border-zinc-800 pt-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-bold text-zinc-100">比對結果預覽（可切換版本或補搜）</h2>
+            <p id="matchSummary" class="text-xs text-zinc-400"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="selectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer">
+              全選已匹配
+            </button>
+            <button id="deselectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer">
+              全部取消
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-3">
-          <label class="inline-flex items-center text-xs text-zinc-300 cursor-pointer">
-            <input id="publicCheckbox" type="checkbox" class="mr-1.5 accent-emerald-500" />
-            設為公開歌單
-          </label>
-          <button id="exportBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold px-5 py-2.5 rounded-full text-sm transition cursor-pointer">
-            建立 Spotify 歌單
+
+        <!-- Track List -->
+        <div id="trackList" class="divide-y divide-zinc-800/80 bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden"></div>
+
+        <!-- Export Controls Box -->
+        <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center gap-4 border-b border-zinc-800 pb-3">
+            <span class="text-xs font-semibold text-zinc-400">匯入目標：</span>
+            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer">
+              <input type="radio" name="exportMode" value="new" checked class="mr-2 accent-emerald-500" />
+              建立新歌單
+            </label>
+            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer">
+              <input type="radio" name="exportMode" value="existing" class="mr-2 accent-emerald-500" />
+              加入現有歌單
+            </label>
+          </div>
+
+          <!-- Mode 1: New Playlist -->
+          <div id="newPlaylistFields" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <input id="playlistNameInput" type="text" placeholder="輸入新歌單名稱"
+              class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3.5 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500" />
+            <label class="inline-flex items-center text-xs text-zinc-300 cursor-pointer shrink-0">
+              <input id="publicCheckbox" type="checkbox" class="mr-1.5 accent-emerald-500" />
+              設為公開歌單
+            </label>
+          </div>
+
+          <!-- Mode 2: Existing Playlist -->
+          <div id="existingPlaylistFields" class="hidden flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <select id="existingPlaylistSelect"
+              class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500">
+              <option value="">載入歌單中...</option>
+            </select>
+            <button id="refreshPlaylistsBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-2 rounded-lg text-xs transition cursor-pointer shrink-0">
+              重新整理列表
+            </button>
+          </div>
+
+          <button id="exportBtn" class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold py-3 rounded-xl text-sm transition cursor-pointer">
+            匯出勾選曲目至 Spotify
           </button>
         </div>
       </div>
-
-      <div id="trackList" class="divide-y divide-zinc-800/80 bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden"></div>
     </section>
 
     <!-- Toast / Status -->
@@ -143,7 +183,6 @@
     const clientIdInput = document.getElementById('clientIdInput');
     const bookmarkBox = document.getElementById('bookmarkBox');
 
-    // 支援透過網址參數 ?cid=xxxx 自動匯入並記住 Client ID
     const initialParams = new URLSearchParams(window.location.search);
     const urlCid = initialParams.get('cid');
     if (urlCid && urlCid.trim().length >= 20) {
@@ -163,16 +202,13 @@
     }
 
     function syncSetupUI() {
-      // 輸入框僅顯示使用者自行設定的 ID；若未自訂則保持空白
       const customCid = getCustomClientId();
       clientIdInput.value = customCid;
-
       if (customCid) {
         bookmarkBox.classList.remove('hidden');
       } else {
         bookmarkBox.classList.add('hidden');
       }
-
       if (!getActiveClientId()) {
         setupPanel.classList.remove('hidden');
       }
@@ -244,7 +280,8 @@
 
       localStorage.setItem('spotify_code_verifier', codeVerifier);
 
-      const scope = 'playlist-modify-public playlist-modify-private user-read-private';
+      // 加入 playlist-read-private 與 playlist-read-collaborative 以讀取現有歌單列表
+      const scope = 'playlist-modify-public playlist-modify-private playlist-read-private playlist-read-collaborative user-read-private';
       const authUrl = new URL('https://accounts.spotify.com/authorize');
       authUrl.search = new URLSearchParams({
         response_type: 'code',
@@ -316,10 +353,44 @@
             <button onclick="logout()" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer">登出</button>
           </div>
         `;
+        await loadUserPlaylists();
       } catch {
         logout(false);
         setupPanel.classList.remove('hidden');
         showStatus('無法讀取帳號資訊：若你尚未加入白名單，請在上方設定你自己的 Client ID。', 'error');
+      }
+    }
+
+    async function loadUserPlaylists() {
+      const token = getValidToken();
+      const userId = localStorage.getItem('spotify_user_id');
+      if (!token || !userId) return;
+
+      const select = document.getElementById('existingPlaylistSelect');
+      select.innerHTML = '<option value="">正在讀取你的歌單...</option>';
+
+      try {
+        const res = await fetch('https://api.spotify.com/v1/me/playlists?limit=50', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json();
+        const editable = (data.items || []).filter(
+          (pl) => pl && (pl.owner.id === userId || pl.collaborative)
+        );
+
+        if (editable.length === 0) {
+          select.innerHTML = '<option value="">找不到可編輯的現有歌單</option>';
+          return;
+        }
+
+        select.innerHTML = editable
+          .map(
+            (pl) =>
+              `<option value="${pl.id}">${escapeHtml(pl.name)} (${pl.tracks.total} 首)</option>`
+          )
+          .join('');
+      } catch {
+        select.innerHTML = '<option value="">讀取歌單失敗，請按重新整理</option>';
       }
     }
 
@@ -338,62 +409,120 @@
     }
 
     document.getElementById('loginBtn').addEventListener('click', redirectToSpotifyAuth);
+    document.getElementById('refreshPlaylistsBtn').addEventListener('click', loadUserPlaylists);
 
-    // ====== 3. 日搖 Setlist 智慧清洗解析器 ======
-    function parseSetlist(rawText, dedupe = true) {
+    // 匯出模式切換
+    document.querySelectorAll('input[name="exportMode"]').forEach((radio) => {
+      radio.addEventListener('change', (e) => {
+        const isNew = e.target.value === 'new';
+        document.getElementById('newPlaylistFields').classList.toggle('hidden', !isNew);
+        document.getElementById('existingPlaylistFields').classList.toggle('hidden', isNew);
+      });
+    });
+
+    // ====== 3. 支援多樂團與音樂祭的智慧 Setlist 解析器 ======
+    function parseSetlist(rawText, defaultArtist = '', dedupe = true) {
       const lines = rawText.split(/\r?\n/);
-      const cleanedTracks = [];
+      const parsedItems = [];
       const seen = new Set();
+      let currentSectionArtist = defaultArtist;
 
-      for (let line of lines) {
-        line = line.trim();
+      for (let rawLine of lines) {
+        let line = rawLine.trim();
         if (!line) continue;
 
+        // 偵測樂團段落標題，例如：【Hi-STANDARD】、[MONOEYES]、=== ELLEGARDEN ===、# ELLEGARDEN
+        const bracketMatch = line.match(/^(?:【(.+?)】|\[(.+?)\]|={2,}\s*(.+?)\s*={2,}|#\s*(.+))$/);
+        if (bracketMatch) {
+          const headerText = (bracketMatch[1] || bracketMatch[2] || bracketMatch[3] || bracketMatch[4] || '').trim();
+          // 若標題不是 Encore / MC 類字眼，則視為切換目前樂團
+          if (headerText && !/^(SE|EN|ENCORE|MC|W-ENCORE|SETLIST)/i.test(headerText)) {
+            currentSectionArtist = headerText;
+          }
+          continue;
+        }
+
+        // 排除 SE、Encore、MC 等非曲目行
         if (/^(SE|EN|ENCORE|MC|W-ENCORE)[\.\s:：\d]*$/i.test(line)) continue;
         if (/^SE[\.\s:：]/i.test(line)) continue;
 
+        // 移除開頭編號 (例如 "01.", "1)", "12 ", "M1.")
         line = line.replace(/^M?\d+[\.\)\-:\s]+/i, '').trim();
+
+        // 移除半形與全形括號內的現場備註
         line = line.replace(/\s*[\(（][^\)）]*[\)）]\s*/g, ' ').trim();
         line = line.replace(/[\/／]+$/, '').trim();
 
         if (!line) continue;
 
-        const key = line.toLowerCase();
-        if (dedupe && seen.has(key)) continue;
-        seen.add(key);
+        let trackName = line;
+        let trackArtist = currentSectionArtist;
 
-        cleanedTracks.push(line);
+        // 偵測單行指定格式：
+        // 1) "歌名 - 樂團名" 或 "歌名 — 樂團名"（前後有空白的破折號，避免誤切歌曲本身的連字號）
+        const dashSplit = line.match(/^(.+?)\s+[\-–—]\s+(.+)$/);
+        // 2) "樂團名 / 歌名" 或 "樂團名 ／ 歌名"
+        const slashSplit = line.match(/^(.+?)\s+[\/／]\s+(.+)$/);
+
+        if (dashSplit) {
+          trackName = dashSplit[1].trim();
+          trackArtist = dashSplit[2].trim();
+        } else if (slashSplit) {
+          trackArtist = slashSplit[1].trim();
+          trackName = slashSplit[2].trim();
+        }
+
+        const dedupeKey = `${trackName.toLowerCase()}||${trackArtist.toLowerCase()}`;
+        if (dedupe && seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        parsedItems.push({
+          raw: line,
+          trackName,
+          artistName: trackArtist,
+        });
       }
-      return cleanedTracks;
+      return parsedItems;
     }
 
-    // ====== 4. Spotify 雙輪搜尋比對 ======
-    async function searchTrackOnSpotify(trackName, artistName, token) {
+    // ====== 4. Spotify 多候選版本搜尋比對 ======
+    async function searchCandidatesOnSpotify(trackName, artistName, token) {
       const headers = { Authorization: `Bearer ${token}` };
+      const candidates = [];
+      const seenIds = new Set();
 
+      const addItems = (items) => {
+        for (const item of items || []) {
+          if (!seenIds.has(item.id)) {
+            seenIds.add(item.id);
+            candidates.push(item);
+          }
+        }
+      };
+
+      // 第一輪：精準欄位比對（取前 5 個候選版本供切換）
       const strictQuery = artistName
         ? `track:"${trackName}" artist:"${artistName}"`
         : `track:"${trackName}"`;
       let res = await fetch(
-        `https://api.spotify.com/v1/search?q=${encodeURIComponent(strictQuery)}&type=track&limit=3`,
+        `https://api.spotify.com/v1/search?q=${encodeURIComponent(strictQuery)}&type=track&limit=5`,
         { headers }
       );
       let data = await res.json();
-      if (data.tracks && data.tracks.items.length > 0) {
-        return data.tracks.items[0];
+      addItems(data.tracks?.items);
+
+      // 第二輪：若不足 3 筆，用寬鬆關鍵字補充候選版本
+      if (candidates.length < 3) {
+        const looseQuery = artistName ? `${trackName} ${artistName}` : trackName;
+        res = await fetch(
+          `https://api.spotify.com/v1/search?q=${encodeURIComponent(looseQuery)}&type=track&limit=5`,
+          { headers }
+        );
+        data = await res.json();
+        addItems(data.tracks?.items);
       }
 
-      const looseQuery = artistName ? `${trackName} ${artistName}` : trackName;
-      res = await fetch(
-        `https://api.spotify.com/v1/search?q=${encodeURIComponent(looseQuery)}&type=track&limit=3`,
-        { headers }
-      );
-      data = await res.json();
-      if (data.tracks && data.tracks.items.length > 0) {
-        return data.tracks.items[0];
-      }
-
-      return null;
+      return candidates.slice(0, 6);
     }
 
     let matchedResults = [];
@@ -404,7 +533,7 @@
         return showStatus('請先點擊右上角「連結 Spotify 帳號」完成登入！', 'error');
       }
 
-      const artist = document.getElementById('artistInput').value.trim();
+      const defaultArtist = document.getElementById('artistInput').value.trim();
       const rawText = document.getElementById('setlistInput').value;
       const dedupe = document.getElementById('dedupeCheckbox').checked;
 
@@ -412,24 +541,26 @@
         return showStatus('請貼上歌單文字', 'error');
       }
 
-      const tracks = parseSetlist(rawText, dedupe);
-      if (tracks.length === 0) {
+      const items = parseSetlist(rawText, defaultArtist, dedupe);
+      if (items.length === 0) {
         return showStatus('解析不到有效曲目，請確認歌單格式', 'error');
       }
 
       const searchBtn = document.getElementById('searchBtn');
       searchBtn.disabled = true;
-      searchBtn.textContent = `正在搜尋比對中 (0 / ${tracks.length})...`;
       hideStatus();
 
       matchedResults = [];
-      for (let i = 0; i < tracks.length; i++) {
-        searchBtn.textContent = `正在搜尋比對中 (${i + 1} / ${tracks.length})...`;
-        const spotifyTrack = await searchTrackOnSpotify(tracks[i], artist, token);
+      for (let i = 0; i < items.length; i++) {
+        searchBtn.textContent = `正在搜尋比對中 (${i + 1} / ${items.length})...`;
+        const candidates = await searchCandidatesOnSpotify(items[i].trackName, items[i].artistName, token);
         matchedResults.push({
-          raw: tracks[i],
-          track: spotifyTrack,
-          selected: Boolean(spotifyTrack),
+          raw: items[i].raw,
+          trackName: items[i].trackName,
+          artistName: items[i].artistName,
+          candidates,
+          selectedCandidateIndex: 0,
+          selected: candidates.length > 0,
         });
       }
 
@@ -438,6 +569,14 @@
       searchBtn.textContent = '重新解析並搜尋 Spotify 曲目';
     });
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function renderResults() {
       const container = document.getElementById('trackList');
       const resultSection = document.getElementById('resultSection');
@@ -445,33 +584,70 @@
 
       let foundCount = 0;
       matchedResults.forEach((item, idx) => {
-        if (item.track) foundCount++;
-        const row = document.createElement('div');
-        row.className = 'flex items-center justify-between p-3.5 gap-3 hover:bg-zinc-800/40';
+        const currentTrack = item.candidates[item.selectedCandidateIndex] || null;
+        if (currentTrack) foundCount++;
 
-        if (item.track) {
-          const albumImg = item.track.album.images[2]?.url || item.track.album.images[0]?.url || '';
-          const artistsStr = item.track.artists.map((a) => a.name).join(', ');
+        const row = document.createElement('div');
+        row.className = 'p-3.5 hover:bg-zinc-800/30 transition';
+
+        if (currentTrack) {
+          const albumImg = currentTrack.album.images[2]?.url || currentTrack.album.images[0]?.url || '';
+          const artistsStr = currentTrack.artists.map((a) => a.name).join(', ');
+
+          // 產生候選版本下拉選單
+          const optionsHtml = item.candidates
+            .map((cand, cIdx) => {
+              const year = (cand.album.release_date || '').slice(0, 4);
+              const candArtist = cand.artists.map((a) => a.name).join(', ');
+              const label = `${cand.name} — ${candArtist}｜《${cand.album.name}》${year ? ` (${year})` : ''}`;
+              return `<option value="${cIdx}" ${cIdx === item.selectedCandidateIndex ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            })
+            .join('');
+
           row.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-start gap-3">
               <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleTrack(${idx}, this.checked)"
-                class="w-4 h-4 accent-emerald-500 cursor-pointer shrink-0" />
-              <img src="${albumImg}" alt="" class="w-10 h-10 rounded object-cover shrink-0 bg-zinc-800" />
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-zinc-100 truncate">${item.track.name}</div>
-                <div class="text-xs text-zinc-400 truncate">${artistsStr} · ${item.track.album.name}</div>
+                class="w-4 h-4 mt-3 accent-emerald-500 cursor-pointer shrink-0" />
+              <img src="${albumImg}" alt="" class="w-11 h-11 rounded object-cover shrink-0 bg-zinc-800 mt-0.5" />
+              <div class="flex-1 min-w-0 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-sm font-medium text-zinc-100 truncate">${escapeHtml(currentTrack.name)}</div>
+                  <span class="text-[11px] text-zinc-500 shrink-0 hidden sm:inline">
+                    原字：${escapeHtml(item.raw)}${item.artistName ? ` (${escapeHtml(item.artistName)})` : ''}
+                  </span>
+                </div>
+                <div class="text-xs text-zinc-400 truncate">${escapeHtml(artistsStr)}</div>
+                <div class="flex items-center gap-2 pt-0.5">
+                  <span class="text-[11px] text-emerald-400/90 shrink-0">切換版本：</span>
+                  <select onchange="changeVersion(${idx}, this.value)"
+                    class="flex-1 min-w-0 bg-zinc-950 border border-zinc-700/80 rounded px-2 py-1 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500">
+                    ${optionsHtml}
+                  </select>
+                </div>
               </div>
             </div>
-            <span class="text-xs text-zinc-500 shrink-0 hidden sm:inline">原字：${item.raw}</span>
           `;
         } else {
+          // 找不到時提供就地手動重搜框
+          const defaultRetryQuery = `${item.trackName} ${item.artistName}`.trim();
           row.innerHTML = `
-            <div class="flex items-center gap-3 min-w-0 opacity-60">
-              <input type="checkbox" disabled class="w-4 h-4 shrink-0" />
-              <div class="w-10 h-10 rounded bg-zinc-800 flex items-center justify-center text-xs text-zinc-500 shrink-0">無</div>
-              <div class="min-w-0">
-                <div class="text-sm font-medium text-rose-400 truncate">找不到：${item.raw}</div>
-                <div class="text-xs text-zinc-500">Spotify 曲庫可能未上架此曲或名稱差異過大</div>
+            <div class="flex items-start gap-3">
+              <input type="checkbox" disabled class="w-4 h-4 mt-2.5 shrink-0 opacity-40" />
+              <div class="w-11 h-11 rounded bg-zinc-800/80 border border-rose-900/50 flex items-center justify-center text-xs text-rose-400 shrink-0">無</div>
+              <div class="flex-1 min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <span class="text-sm font-medium text-rose-400">找不到：${escapeHtml(item.raw)}</span>
+                  <span class="text-xs text-zinc-500">可改用羅馬拼音或簡短關鍵字重搜</span>
+                </div>
+                <div class="flex gap-2">
+                  <input id="retryInput-${idx}" type="text" value="${escapeHtml(defaultRetryQuery)}"
+                    onkeydown="if(event.key==='Enter') retrySearch(${idx})"
+                    class="flex-1 min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500" />
+                  <button id="retryBtn-${idx}" onclick="retrySearch(${idx})"
+                    class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0">
+                    重搜
+                  </button>
+                </div>
               </div>
             </div>
           `;
@@ -487,7 +663,7 @@
       if (!playlistInput.value.trim()) {
         const artist = document.getElementById('artistInput').value.trim();
         const today = new Date().toISOString().slice(0, 10);
-        playlistInput.value = artist ? `${artist} Setlist (${today})` : `Live Setlist (${today})`;
+        playlistInput.value = artist ? `${artist} Setlist (${today})` : `Festival / Live Setlist (${today})`;
       }
     }
 
@@ -495,7 +671,57 @@
       matchedResults[index].selected = checked;
     }
 
-    // ====== 5. 建立歌單並寫入歌曲 ======
+    function changeVersion(index, candidateIndex) {
+      matchedResults[index].selectedCandidateIndex = Number(candidateIndex);
+      renderResults();
+    }
+
+    async function retrySearch(index) {
+      const token = getValidToken();
+      if (!token) return showStatus('請先連結 Spotify 帳號', 'error');
+
+      const input = document.getElementById(`retryInput-${index}`);
+      const btn = document.getElementById(`retryBtn-${index}`);
+      const keyword = input.value.trim();
+      if (!keyword) return;
+
+      btn.disabled = true;
+      btn.textContent = '搜尋中...';
+
+      try {
+        const candidates = await searchCandidatesOnSpotify(keyword, '', token);
+        if (candidates.length > 0) {
+          matchedResults[index].candidates = candidates;
+          matchedResults[index].selectedCandidateIndex = 0;
+          matchedResults[index].selected = true;
+          renderResults();
+        } else {
+          btn.disabled = false;
+          btn.textContent = '重搜';
+          showStatus(`以「${escapeHtml(keyword)}」仍找不到相符歌曲，建議縮短關鍵字再試一次。`, 'error');
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '重搜';
+        showStatus('重搜發生錯誤：' + err.message, 'error');
+      }
+    }
+
+    document.getElementById('selectAllBtn').addEventListener('click', () => {
+      matchedResults.forEach((item) => {
+        if (item.candidates.length > 0) item.selected = true;
+      });
+      renderResults();
+    });
+
+    document.getElementById('deselectAllBtn').addEventListener('click', () => {
+      matchedResults.forEach((item) => {
+        item.selected = false;
+      });
+      renderResults();
+    });
+
+    // ====== 5. 建立新歌單 或 加入現有歌單 ======
     document.getElementById('exportBtn').addEventListener('click', async () => {
       const token = getValidToken();
       const userId = localStorage.getItem('spotify_user_id');
@@ -504,40 +730,57 @@
       }
 
       const selectedUris = matchedResults
-        .filter((item) => item.selected && item.track)
-        .map((item) => item.track.uri);
+        .filter((item) => item.selected && item.candidates[item.selectedCandidateIndex])
+        .map((item) => item.candidates[item.selectedCandidateIndex].uri);
 
       if (selectedUris.length === 0) {
         return showStatus('請至少勾選一首歌曲', 'error');
       }
 
-      const playlistName =
-        document.getElementById('playlistNameInput').value.trim() || 'Live Setlist';
-      const isPublic = document.getElementById('publicCheckbox').checked;
-
+      const mode = document.querySelector('input[name="exportMode"]:checked').value;
       const exportBtn = document.getElementById('exportBtn');
       exportBtn.disabled = true;
-      exportBtn.textContent = '建立中...';
+      exportBtn.textContent = '處理中...';
 
       try {
-        const createRes = await fetch(`https://api.spotify.com/v1/users/${userId}/playlists`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            name: playlistName,
-            description: 'Created via Setlist to Spotify',
-            public: isPublic,
-          }),
-        });
-        const playlist = await createRes.json();
-        if (!playlist.id) throw new Error('建立歌單失敗');
+        let targetPlaylistId = '';
+        let targetPlaylistName = '';
+        let targetPlaylistUrl = '';
 
+        if (mode === 'new') {
+          targetPlaylistName = document.getElementById('playlistNameInput').value.trim() || 'Live Setlist';
+          const isPublic = document.getElementById('publicCheckbox').checked;
+
+          const createRes = await fetch(`https://api.spotify.com/v1/users/${userId}/playlists`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              name: targetPlaylistName,
+              description: 'Created via Setlist to Spotify',
+              public: isPublic,
+            }),
+          });
+          const playlist = await createRes.json();
+          if (!playlist.id) throw new Error('建立歌單失敗');
+          targetPlaylistId = playlist.id;
+          targetPlaylistUrl = playlist.external_urls.spotify;
+        } else {
+          const select = document.getElementById('existingPlaylistSelect');
+          targetPlaylistId = select.value;
+          if (!targetPlaylistId) {
+            throw new Error('請選擇一個現有歌單');
+          }
+          targetPlaylistName = select.options[select.selectedIndex].text.replace(/\s*\(\d+\s*首\)$/, '');
+          targetPlaylistUrl = `https://open.spotify.com/playlist/${targetPlaylistId}`;
+        }
+
+        // 批次寫入歌曲（每批最多 100 首）
         for (let i = 0; i < selectedUris.length; i += 100) {
           const chunk = selectedUris.slice(i, i + 100);
-          await fetch(`https://api.spotify.com/v1/playlists/${playlist.id}/tracks`, {
+          const addRes = await fetch(`https://api.spotify.com/v1/playlists/${targetPlaylistId}/tracks`, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${token}`,
@@ -545,17 +788,22 @@
             },
             body: JSON.stringify({ uris: chunk }),
           });
+          if (!addRes.ok) throw new Error('寫入歌曲失敗');
         }
 
+        const actionText = mode === 'new' ? '成功建立歌單' : '已成功加入歌單';
         showStatus(
-          `成功建立歌單「${playlistName}」（共 ${selectedUris.length} 首）！<a href="${playlist.external_urls.spotify}" target="_blank" class="underline font-bold ml-2">點此在 Spotify 開啟 &rarr;</a>`,
+          `${actionText}「${escapeHtml(targetPlaylistName)}」（共 ${selectedUris.length} 首）！<a href="${targetPlaylistUrl}" target="_blank" class="underline font-bold ml-2">點此在 Spotify 開啟 &rarr;</a>`,
           'success'
         );
+
+        // 重新整理現有歌單曲數
+        await loadUserPlaylists();
       } catch (err) {
         showStatus('匯出失敗：' + err.message, 'error');
       } finally {
         exportBtn.disabled = false;
-        exportBtn.textContent = '建立 Spotify 歌單';
+        exportBtn.textContent = '匯出勾選曲目至 Spotify';
       }
     });
 
