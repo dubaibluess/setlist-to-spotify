@@ -1,6 +1,6 @@
 # Setlist to Spotify
 
-一個免後端伺服器（Serverless）、純前端運行的演唱會歌單轉換工具。支援從社群軟體貼上純文字 Setlist，或直接上傳／貼上演出歌單截圖進行英、日、繁體中文三語 OCR 辨識，自動清洗雜訊並一鍵建立或匯入至 Spotify 播放清單，亦支援免登入一鍵輸出乾淨純文字歌單。
+一個免後端伺服器（Serverless）、純前端運行的演唱會歌單轉換工具。支援從社群軟體貼上純文字 Setlist，或一次上傳／連續貼上多張演出歌單截圖進行英、日、繁體中文三語批次 OCR 辨識，智慧濾除截圖中的非曲目雜訊並一鍵建立或匯入至 Spotify 播放清單，亦支援免登入一鍵輸出乾淨純文字歌單。
 
 * **線上使用網址**：https://dubaibluess.github.io/setlist-to-spotify/
 * **GitHub 專案儲存庫**：https://github.com/dubaibluess/setlist-to-spotify
@@ -10,7 +10,8 @@
 ## 主要功能
 
 * **純前端安全授權（PKCE OAuth）**：無需架設後端伺服器，透過 Spotify 官方 Authorization Code with PKCE 流程安全登入並操作歌單，Token 僅儲存於使用者本機瀏覽器。
-* **歌單截圖三語 OCR 自動辨識**：內建 Tesseract.js（支援 `eng + jpn + chi_tra` 英文、日文、繁體中文三語模型），支援 `Ctrl+V` / `⌘V` 剪貼簿直接貼上截圖、拖曳或手機相簿選圖；針對深色模式（黑底白字）截圖自動進行反相與高對比前處理，並自動清理中、日文字元間的多餘空格。
+* **多張歌單截圖批次三語 OCR 辨識**：內建 Tesseract.js（支援 `eng + jpn + chi_tra` 英文、日文、繁體中文三語模型），支援一次選取多張照片、多檔拖曳上傳，以及 `Ctrl+V` / `⌘V` 剪貼簿連續貼圖；多張圖片共用辨識引擎依序排隊處理並自動合併，針對深色模式（黑底白字）截圖自動進行反相與高對比前處理。
+* **智慧濾除截圖雜訊**：內建雜訊過濾器（可手動切換開關），自動剔除手機頂部狀態列時間（如 `22:11`）、網路與電量標示、社群按讚與轉發數字、日期資訊、網址、`@帳號` 以及超過長度的推文心得長句。
 * **免登入純文字整理與複製**：無需連結 Spotify 帳號，即可直接將截圖辨識結果或雜亂 Setlist 過濾雜訊並輸出乾淨清單（可切換是否保留 `01.` 編號），自動複製到剪貼簿方便分享至社群或備忘錄。
 * **日搖／華語／現場 Setlist 智慧清洗**：
   * 自動過濾入場曲（`SE.`）、安可標記（`en.`、`en.2`、`Encore`）、`MC` 等非曲目行。
@@ -58,6 +59,6 @@
 
 * **Frontend**: HTML5, Vanilla JavaScript (ES6+), Tailwind CSS (CDN)
 * **Authentication**: Spotify Web API — Authorization Code Flow with PKCE
-* **OCR Engine**: Tesseract.js v5 (`eng` + `jpn` + `chi_tra`) + HTML5 Canvas 影像前處理（灰階化、深色背景自動反相、對比度增強）
+* **OCR Engine**: Tesseract.js v5 (`eng` + `jpn` + `chi_tra`) 佇列批次處理 + HTML5 Canvas 影像前處理（灰階化、深色背景自動反相、對比度增強）
 * **PWA**: Dynamic Canvas-generated Apple Touch Icon & Blob Web App Manifest
 * **Hosting**: GitHub Pages
