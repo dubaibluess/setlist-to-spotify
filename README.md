@@ -2,7 +2,8 @@
 
 一個免後端伺服器（Serverless）、純前端運行的演唱會歌單轉換工具。支援從社群軟體貼上純文字 Setlist，或直接上傳／貼上演出歌單截圖進行英日文 OCR 辨識，自動清洗雜訊並一鍵建立或匯入至 Spotify 播放清單。
 
-線上使用網址：`https://dubaibluess.github.io/`（或你的專案路徑）
+* **線上使用網址**：https://dubaibluess.github.io/setlist-to-spotify/
+* **GitHub 專案儲存庫**：https://github.com/dubaibluess/setlist-to-spotify
 
 ---
 
@@ -29,15 +30,16 @@
 
 由於 Spotify Developer 新建應用程式預設處於 Development Mode（開發者模式），除專案白名單帳號外，其他使用者需綁定自己的免費 Spotify Client ID（約 30 秒完成，設定一次後瀏覽器會自動記憶）：
 
-1. 點擊網頁右上角 **「⚙️ 設定 Client ID」**。
-2. 點擊步驟 1 的 **「🚀 複製網址並開啟建立頁面」**，系統會自動複製目前網頁的 Redirect URI 並開啟 Spotify Developer Dashboard。
-3. 在 Spotify 表單中：
+1. 前往線上網頁：https://dubaibluess.github.io/setlist-to-spotify/
+2. 點擊網頁右上角 **「⚙️ 設定 Client ID」**。
+3. 點擊步驟 1 的 **「🚀 複製網址並開啟建立頁面」**，系統會自動複製 Redirect URI（`https://dubaibluess.github.io/setlist-to-spotify/`）並開啟 Spotify Developer Dashboard。
+4. 在 Spotify 表單中：
    * **App name / description**：隨意填寫（例如 `Setlist`）。
    * **Redirect URIs**：貼上剛複製的網址，務必點擊旁邊的 **Add**。
    * **Which API/SDKs are you planning to use?**：勾選 **Web API**，接著點擊 **Save**。
-4. 進入該應用程式的 **Settings**，複製 32 碼 **Client ID**。
-5. 回到本網頁的步驟 2 輸入框貼上，系統將自動儲存並跳轉至 Spotify 帳號授權畫面。
-6. *(選用)* 設定完成後可點擊「複製個人專屬網址」，將帶有 `?cid=` 參數的連結存為書籤，跨裝置開啟免重新輸入。
+5. 進入該應用程式的 **Settings**，複製 32 碼 **Client ID**。
+6. 回到本網頁的步驟 2 輸入框貼上，系統將自動儲存並跳轉至 Spotify 帳號授權畫面。
+7. *(選用)* 設定完成後可點擊「複製個人專屬網址」，將帶有 `?cid=` 參數的連結存為書籤，跨裝置開啟免重新輸入。
 
 ---
 
