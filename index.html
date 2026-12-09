@@ -13,7 +13,7 @@
     <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-800 pb-6 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
-        <p class="text-sm text-zinc-400 mt-1">支援圖片截圖辨識、單團巡演與音樂祭歌單，一鍵匯入 Spotify</p>
+        <p class="text-sm text-zinc-400 mt-1">支援圖片截圖辨識（英／日／繁中）、單團巡演與音樂祭歌單，一鍵匯入 Spotify</p>
       </div>
       <div class="flex items-center gap-2.5">
         <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3.5 py-2 rounded-full text-xs transition cursor-pointer">
@@ -99,7 +99,7 @@
       <div class="space-y-2">
         <div class="flex items-center justify-between">
           <label class="block text-sm font-medium text-zinc-300">從歌單截圖辨識文字（選填）</label>
-          <span class="text-xs text-zinc-500">支援英日文 · 自動優化黑底白字截圖</span>
+          <span class="text-xs text-zinc-500">支援英／日／繁中 · 自動優化黑底白字截圖</span>
         </div>
 
         <div id="imageDropZone"
@@ -110,7 +110,7 @@
             <div class="text-sm text-zinc-200 font-medium">
               📋 直接按 <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">⌘V</kbd> 貼上截圖，或點擊選擇圖片
             </div>
-            <p class="text-xs text-zinc-500">亦可將 X (Twitter) / IG 歌單截圖拖曳至此（首次載入日文模型約需 5～10 秒）</p>
+            <p class="text-xs text-zinc-500">亦可將 X (Twitter) / IG 歌單截圖拖曳至此（首次載入繁中／日文模型約需 10～15 秒）</p>
           </div>
 
           <!-- Image Preview & OCR Progress -->
@@ -127,7 +127,7 @@
                 <div id="ocrProgressBar" class="bg-emerald-500 h-2 transition-all duration-200" style="width: 0%"></div>
               </div>
               <p class="text-[11px] text-zinc-400">
-                辨識完成後文字會自動填入下方框內，建議快速核對日文漢字或特殊符號後再搜尋。
+                辨識完成後文字會自動填入下方框內，建議快速核對漢字或特殊符號後再搜尋。
               </p>
             </div>
           </div>
@@ -149,7 +149,7 @@
           </div>
         </div>
         <textarea id="setlistInput" rows="10"
-          placeholder="貼上歌單文字，或在上方貼上／選擇歌單截圖自動轉文字：&#10;&#10;單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;【MONOEYES】&#10;01. My Instant Song"
+          placeholder="貼上歌單文字，或在上方貼上／選擇歌單截圖自動轉文字：&#10;&#10;單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;【落日飛車】&#10;01. My Jinji"
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
@@ -322,7 +322,7 @@
       }
     });
 
-    // ====== 2. 圖片貼上 / 上傳 OCR 辨識 ======
+    // ====== 2. 圖片貼上 / 上傳 OCR 辨識（英文 + 日文 + 繁體中文） ======
     const imageDropZone = document.getElementById('imageDropZone');
     const imageFileInput = document.getElementById('imageFileInput');
     const dropZonePrompt = document.getElementById('dropZonePrompt');
@@ -430,8 +430,9 @@
         .split(/\r?\n/)
         .map((line) => {
           let s = line.trim();
-          s = s.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, '$1$2');
-          s = s.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, '$1$2');
+          // 清理中/日文字元之間被誤插的多餘半形空格，保留英文單字間的空格
+          s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
+          s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
           return s;
         })
         .filter((line) => line.length > 0)
@@ -455,10 +456,11 @@
       try {
         const processedDataUrl = await preprocessImageForOCR(file);
 
-        const worker = await Tesseract.createWorker(['eng', 'jpn'], 1, {
+        // 載入英文 (eng)、日文 (jpn)、繁體中文 (chi_tra) 三語模型
+        const worker = await Tesseract.createWorker(['eng', 'jpn', 'chi_tra'], 1, {
           logger: (m) => {
             if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
-              ocrStatusText.textContent = '正在下載英日文辨識模型（首次約 5～10 秒）...';
+              ocrStatusText.textContent = '正在下載英／日／繁中辨識模型（首次約 10～15 秒）...';
               ocrProgressBar.style.width = `${Math.max(15, Math.round((m.progress || 0) * 50))}%`;
             } else if (m.status === 'recognizing text') {
               const pct = 50 + Math.round((m.progress || 0) * 50);
@@ -952,7 +954,7 @@
       renderResults();
     });
 
-    // ====== 6. 建立新歌單 或 加入現有歌單（使用最新 /v1/me/playlists 端點與詳細除錯） ======
+    // ====== 6. 建立新歌單 或 加入現有歌單 ======
     document.getElementById('exportBtn').addEventListener('click', async () => {
       const token = getValidToken();
       if (!token) {
@@ -981,7 +983,6 @@
           targetPlaylistName = document.getElementById('playlistNameInput').value.trim() || 'Live Setlist';
           const isPublic = document.getElementById('publicCheckbox').checked;
 
-          // 改用 Spotify 最新標準端點 POST /v1/me/playlists
           const createRes = await fetch('https://api.spotify.com/v1/me/playlists', {
             method: 'POST',
             headers: {
@@ -1016,7 +1017,6 @@
           targetPlaylistUrl = `https://open.spotify.com/playlist/${targetPlaylistId}`;
         }
 
-        // 批次寫入歌曲（優先使用 /items，若舊端點相容需求則自動降級嘗試 /tracks）
         for (let i = 0; i < selectedUris.length; i += 100) {
           const chunk = selectedUris.slice(i, i + 100);
           let addRes = await fetch(`https://api.spotify.com/v1/playlists/${targetPlaylistId}/items`, {
