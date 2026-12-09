@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Setlist to Spotify</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 引入 Tesseract.js 純前端 OCR 引擎 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
   <div class="max-w-3xl mx-auto px-4 py-8">
@@ -12,7 +14,7 @@
     <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-800 pb-6 mb-6">
       <div>
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
-        <p class="text-sm text-zinc-400 mt-1">支援單團巡演與音樂祭拼盤歌單，自動清洗並匯入 Spotify</p>
+        <p class="text-sm text-zinc-400 mt-1">支援圖片截圖辨識、單團巡演與音樂祭歌單，一鍵匯入 Spotify</p>
       </div>
       <div class="flex items-center gap-2.5">
         <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3.5 py-2 rounded-full text-xs transition cursor-pointer">
@@ -55,7 +57,6 @@
           </button>
         </div>
 
-        <!-- Mini Cheat Sheet -->
         <div class="text-[11px] text-zinc-400 bg-zinc-900/70 rounded p-2.5 space-y-1 border border-zinc-800/80">
           <div class="font-semibold text-zinc-300">Spotify 表單填寫對照（點擊上方綠色按鈕後）：</div>
           <div>1. <strong>App name / description</strong>：隨意填寫（例如 <code class="text-zinc-300">Setlist</code>）</div>
@@ -86,7 +87,7 @@
     </section>
 
     <!-- Input Form -->
-    <section class="space-y-4 mb-8">
+    <section class="space-y-5 mb-8">
       <div>
         <label class="block text-sm font-medium text-zinc-300 mb-1">
           預設演出樂團 / 藝人名稱（選填；若為音樂祭多團歌單可留空）
@@ -95,18 +96,61 @@
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
       </div>
 
+      <!-- Image OCR Dropzone & Paste Area -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label class="block text-sm font-medium text-zinc-300">從歌單截圖辨識文字（選填）</label>
+          <span class="text-xs text-zinc-500">支援英日文 · 自動優化黑底白字截圖</span>
+        </div>
+
+        <div id="imageDropZone"
+          class="relative border-2 border-dashed border-zinc-700 hover:border-emerald-500/70 bg-zinc-900/60 rounded-xl p-4 transition cursor-pointer text-center">
+          <input id="imageFileInput" type="file" accept="image/*" class="hidden" />
+
+          <div id="dropZonePrompt" class="py-2 space-y-1.5">
+            <div class="text-sm text-zinc-200 font-medium">
+              📋 直接按 <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">⌘V</kbd> 貼上截圖，或點擊選擇圖片
+            </div>
+            <p class="text-xs text-zinc-500">亦可將 X (Twitter) / IG 歌單截圖拖曳至此（首次載入日文模型約需 5～10 秒）</p>
+          </div>
+
+          <!-- Image Preview & OCR Progress -->
+          <div id="ocrPreviewBox" class="hidden flex flex-col sm:flex-row items-center gap-4 text-left">
+            <img id="ocrPreviewImg" src="" alt="歌單截圖預覽" class="w-24 h-28 object-contain bg-zinc-950 rounded-lg border border-zinc-800 shrink-0" />
+            <div class="flex-1 min-w-0 space-y-2 w-full">
+              <div class="flex items-center justify-between gap-2">
+                <span id="ocrStatusText" class="text-xs font-medium text-emerald-400">準備辨識...</span>
+                <button type="button" id="clearImageBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0">
+                  移除圖片 / 重新上傳
+                </button>
+              </div>
+              <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
+                <div id="ocrProgressBar" class="bg-emerald-500 h-2 transition-all duration-200" style="width: 0%"></div>
+              </div>
+              <p class="text-[11px] text-zinc-400">
+                辨識完成後文字會自動填入下方框內，建議快速核對日文漢字或特殊符號後再搜尋。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Setlist Textarea -->
       <div>
         <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
-          <label class="block text-sm font-medium text-zinc-300">貼上原始歌單文字</label>
+          <label class="block text-sm font-medium text-zinc-300">歌單文字內容（可直接貼上文字，或由上方圖片自動辨識填入）</label>
           <div class="flex items-center gap-4">
             <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer">
               <input id="dedupeCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
               自動去除重複曲目
             </label>
+            <button type="button" id="clearTextBtn" class="text-xs text-zinc-500 hover:text-zinc-300 underline cursor-pointer">
+              清空文字
+            </button>
           </div>
         </div>
         <textarea id="setlistInput" rows="10"
-          placeholder="單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例（支援分段標題或單行指定）：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;02. MY FIRST KISS&#10;&#10;【MONOEYES】&#10;01. My Instant Song&#10;或單行寫：風の日 - ELLEGARDEN"
+          placeholder="貼上歌單文字，或在上方貼上／選擇歌單截圖自動轉文字：&#10;&#10;單團格式範例：&#10;SE. Soul Connection&#10;01. Breathing&#10;02. Space Sonic&#10;&#10;多團音樂祭格式範例：&#10;【Hi-STANDARD】&#10;01. STAY GOLD&#10;【MONOEYES】&#10;01. My Instant Song"
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
@@ -229,7 +273,6 @@
       setupPanel.classList.toggle('hidden');
     });
 
-    // 一鍵複製網址並直接開啟 Spotify Create App 頁面
     document.getElementById('copyAndGoBtn').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(REDIRECT_URI);
@@ -273,7 +316,6 @@
       saveAndTriggerLogin(clientIdInput.value);
     });
 
-    // 當使用者貼滿 32 碼合法 Client ID 時，自動儲存並跳轉登入
     clientIdInput.addEventListener('input', () => {
       const val = clientIdInput.value.trim();
       if (/^[a-fA-F0-9]{32}$/.test(val)) {
@@ -281,7 +323,189 @@
       }
     });
 
-    // ====== 2. Spotify PKCE OAuth 流程 ======
+    // ====== 2. 圖片貼上 / 上傳 OCR 辨識（含黑底白字自動反相增強） ======
+    const imageDropZone = document.getElementById('imageDropZone');
+    const imageFileInput = document.getElementById('imageFileInput');
+    const dropZonePrompt = document.getElementById('dropZonePrompt');
+    const ocrPreviewBox = document.getElementById('ocrPreviewBox');
+    const ocrPreviewImg = document.getElementById('ocrPreviewImg');
+    const ocrStatusText = document.getElementById('ocrStatusText');
+    const ocrProgressBar = document.getElementById('ocrProgressBar');
+    const setlistInput = document.getElementById('setlistInput');
+
+    // 點擊虛線框開啟選檔（排除點擊移除按鈕時）
+    imageDropZone.addEventListener('click', (e) => {
+      if (e.target.id === 'clearImageBtn') return;
+      imageFileInput.click();
+    });
+
+    imageFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        processImageFile(e.target.files[0]);
+      }
+    });
+
+    // 拖曳上傳支援
+    imageDropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      imageDropZone.classList.add('border-emerald-500', 'bg-zinc-900');
+    });
+
+    imageDropZone.addEventListener('dragleave', () => {
+      imageDropZone.classList.remove('border-emerald-500', 'bg-zinc-900');
+    });
+
+    imageDropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      imageDropZone.classList.remove('border-emerald-500', 'bg-zinc-900');
+      const file = e.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) {
+        processImageFile(file);
+      }
+    });
+
+    // 全域剪貼簿貼上監聽（Ctrl+V / Cmd+V 貼上圖片）
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) processImageFile(file);
+          break;
+        }
+      }
+    });
+
+    document.getElementById('clearImageBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      imageFileInput.value = '';
+      ocrPreviewImg.src = '';
+      ocrPreviewBox.classList.add('hidden');
+      dropZonePrompt.classList.remove('hidden');
+      ocrProgressBar.style.width = '0%';
+    });
+
+    document.getElementById('clearTextBtn').addEventListener('click', () => {
+      setlistInput.value = '';
+    });
+
+    // 前處理圖片：放大解析度 + 若為深色背景則自動反相成白底黑字，提升日文 OCR 精準度
+    function preprocessImageForOCR(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const scale = img.width < 1000 ? 2 : 1.5;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const data = imgData.data;
+
+          // 計算整體平均亮度判斷是否為深色模式截圖
+          let totalLuma = 0;
+          const pixelCount = data.length / 4;
+          for (let i = 0; i < data.length; i += 4) {
+            totalLuma += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          }
+          const isDarkBg = totalLuma / pixelCount < 128;
+
+          // 轉灰階、必要時反相，並拉高對比
+          for (let i = 0; i < data.length; i += 4) {
+            let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            if (isDarkBg) gray = 255 - gray;
+            // 對比度增強
+            gray = (gray - 128) * 1.35 + 128;
+            gray = Math.max(0, Math.min(255, gray));
+            data[i] = data[i + 1] = data[i + 2] = gray;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    // 清理 OCR 常見的日文空白雜訊（例如日文字元之間被誤插多餘半形空格）
+    function cleanOcrText(rawOcr) {
+      return rawOcr
+        .split(/\r?\n/)
+        .map((line) => {
+          let s = line.trim();
+          // 移除日文漢字/假名之間多餘的空格，保留英文單字間的空格
+          s = s.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, '$1$2');
+          s = s.replace(/([\u3040-\u30ff\u4e00-\u9faf])\s+([\u3040-\u30ff\u4e00-\u9faf])/g, '$1$2');
+          return s;
+        })
+        .filter((line) => line.length > 0)
+        .join('\n');
+    }
+
+    async function processImageFile(file) {
+      if (typeof Tesseract === 'undefined') {
+        return showStatus('OCR 引擎尚未載入完成，請稍候兩秒再試一次。', 'error');
+      }
+
+      const previewUrl = URL.createObjectURL(file);
+      ocrPreviewImg.src = previewUrl;
+      dropZonePrompt.classList.add('hidden');
+      ocrPreviewBox.classList.remove('hidden');
+      ocrProgressBar.style.width = '5%';
+      ocrStatusText.className = 'text-xs font-medium text-emerald-400';
+      ocrStatusText.textContent = '正在優化圖片對比度...';
+      hideStatus();
+
+      try {
+        const processedDataUrl = await preprocessImageForOCR(file);
+
+        const worker = await Tesseract.createWorker(['eng', 'jpn'], 1, {
+          logger: (m) => {
+            if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
+              ocrStatusText.textContent = '正在下載英日文辨識模型（首次約 5～10 秒）...';
+              ocrProgressBar.style.width = `${Math.max(15, Math.round((m.progress || 0) * 50))}%`;
+            } else if (m.status === 'recognizing text') {
+              const pct = 50 + Math.round((m.progress || 0) * 50);
+              ocrStatusText.textContent = `正在辨識歌單文字 (${Math.round((m.progress || 0) * 100)}%)...`;
+              ocrProgressBar.style.width = `${pct}%`;
+            }
+          },
+        });
+
+        const { data } = await worker.recognize(processedDataUrl);
+        await worker.terminate();
+
+        const cleaned = cleanOcrText(data.text || '');
+        ocrProgressBar.style.width = '100%';
+
+        if (!cleaned) {
+          ocrStatusText.className = 'text-xs font-medium text-rose-400';
+          ocrStatusText.textContent = '未能從圖片中辨識出文字，請確認圖片清晰度';
+          return;
+        }
+
+        // 若文字框已有內容則換行附加，否則直接填入
+        if (setlistInput.value.trim()) {
+          setlistInput.value = `${setlistInput.value.trim()}\n\n${cleaned}`;
+        } else {
+          setlistInput.value = cleaned;
+        }
+
+        ocrStatusText.textContent = '✅ 辨識完成！文字已填入下方歌單欄';
+        showStatus('圖片歌單已轉成文字！請快速檢查下方內容（若有誤字可直接修改），確認後點擊「解析歌單並搜尋 Spotify 曲目」。', 'success');
+      } catch (err) {
+        ocrStatusText.className = 'text-xs font-medium text-rose-400';
+        ocrStatusText.textContent = '辨識失敗：' + err.message;
+      }
+    }
+
+    // ====== 3. Spotify PKCE OAuth 流程 ======
     function generateRandomString(length) {
       const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
       const values = crypto.getRandomValues(new Uint8Array(length));
@@ -451,7 +675,7 @@
       });
     });
 
-    // ====== 3. 支援多樂團與音樂祭的智慧 Setlist 解析器 ======
+    // ====== 4. 支援多樂團與音樂祭的智慧 Setlist 解析器 ======
     function parseSetlist(rawText, defaultArtist = '', dedupe = true) {
       const lines = rawText.split(/\r?\n/);
       const parsedItems = [];
@@ -507,7 +731,7 @@
       return parsedItems;
     }
 
-    // ====== 4. Spotify 多候選版本搜尋比對 ======
+    // ====== 5. Spotify 多候選版本搜尋比對 ======
     async function searchCandidatesOnSpotify(trackName, artistName, token) {
       const headers = { Authorization: `Bearer ${token}` };
       const candidates = [];
@@ -554,11 +778,11 @@
       }
 
       const defaultArtist = document.getElementById('artistInput').value.trim();
-      const rawText = document.getElementById('setlistInput').value;
+      const rawText = setlistInput.value;
       const dedupe = document.getElementById('dedupeCheckbox').checked;
 
       if (!rawText.trim()) {
-        return showStatus('請貼上歌單文字', 'error');
+        return showStatus('請貼上歌單文字或上傳歌單截圖', 'error');
       }
 
       const items = parseSetlist(rawText, defaultArtist, dedupe);
@@ -739,7 +963,7 @@
       renderResults();
     });
 
-    // ====== 5. 建立新歌單 或 加入現有歌單 ======
+    // ====== 6. 建立新歌單 或 加入現有歌單 ======
     document.getElementById('exportBtn').addEventListener('click', async () => {
       const token = getValidToken();
       const userId = localStorage.getItem('spotify_user_id');
