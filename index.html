@@ -8,19 +8,19 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans antialiased">
-  <div class="max-w-3xl mx-auto px-4 py-8">
+  <div class="max-w-4xl mx-auto px-4 py-8">
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-zinc-800 pb-6 mb-6">
-      <div>
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 border-b border-zinc-800 pb-6 mb-6">
+      <div class="min-w-0">
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
         <p class="text-sm text-zinc-400 mt-1">支援圖片截圖辨識（英／日／繁中）、單團巡演與音樂祭歌單，一鍵匯入 Spotify</p>
       </div>
-      <div class="flex items-center gap-2.5">
-        <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3.5 py-2 rounded-full text-xs transition cursor-pointer">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0 flex-nowrap overflow-x-auto">
+        <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs transition cursor-pointer whitespace-nowrap shrink-0">
           ⚙️ 設定 Client ID
         </button>
-        <div id="authSection">
-          <button id="loginBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-5 py-2.5 rounded-full text-sm transition cursor-pointer">
+        <div id="authSection" class="shrink-0">
+          <button id="loginBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-3.5 py-1.5 sm:px-5 sm:py-2.5 rounded-full text-xs sm:text-sm transition cursor-pointer whitespace-nowrap shrink-0">
             連結 Spotify 帳號
           </button>
         </div>
@@ -34,7 +34,7 @@
           <h2 class="text-sm font-bold text-zinc-200">首次使用 / 取得自己的 Spotify Client ID（約 30 秒）</h2>
           <p class="text-xs text-zinc-400 mt-0.5">每個人的帳號需綁定自己的 Client ID（設定一次後會自動記住）</p>
         </div>
-        <button id="resetDefaultBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0">
+        <button id="resetDefaultBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0 whitespace-nowrap">
           清除自訂 ID（恢復預設）
         </button>
       </div>
@@ -44,14 +44,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span class="text-xs font-medium text-emerald-400">步驟 1：複製網址並前往 Spotify 建立應用程式</span>
           <button id="copyAndGoBtn"
-            class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 text-center">
+            class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 whitespace-nowrap text-center">
             🚀 複製網址並開啟建立頁面 &nearr;
           </button>
         </div>
 
         <div class="flex items-center gap-2">
           <code id="currentUrlDisplay" class="flex-1 text-xs text-zinc-300 bg-zinc-900 px-2.5 py-1.5 rounded border border-zinc-800 truncate"></code>
-          <button id="copyUriBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer shrink-0">
+          <button id="copyUriBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded text-xs font-medium transition cursor-pointer shrink-0 whitespace-nowrap">
             僅複製網址
           </button>
         </div>
@@ -70,7 +70,7 @@
         <div class="flex flex-col sm:flex-row gap-2">
           <input id="clientIdInput" type="text" maxlength="32" placeholder="貼上 32 碼 Spotify Client ID"
             class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm font-mono text-zinc-100 focus:outline-none focus:border-emerald-500" />
-          <button id="saveAndLoginBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-4 py-2 rounded-lg text-sm transition cursor-pointer shrink-0">
+          <button id="saveAndLoginBtn" class="bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold px-4 py-2 rounded-lg text-sm transition cursor-pointer shrink-0 whitespace-nowrap">
             儲存並連結 Spotify
           </button>
         </div>
@@ -79,7 +79,7 @@
       <!-- Bookmark Link Helper -->
       <div id="bookmarkBox" class="hidden pt-2 border-t border-zinc-800/80 flex items-center justify-between gap-2">
         <span class="text-xs text-zinc-400">免重填小技巧：複製帶有你 ID 的專屬網址存成書籤</span>
-        <button id="copyBookmarkBtn" class="text-xs text-emerald-400 hover:text-emerald-300 underline cursor-pointer shrink-0">
+        <button id="copyBookmarkBtn" class="text-xs text-emerald-400 hover:text-emerald-300 underline cursor-pointer shrink-0 whitespace-nowrap">
           複製個人專屬網址
         </button>
       </div>
@@ -119,7 +119,7 @@
             <div class="flex-1 min-w-0 space-y-2 w-full">
               <div class="flex items-center justify-between gap-2">
                 <span id="ocrStatusText" class="text-xs font-medium text-emerald-400">準備辨識...</span>
-                <button type="button" id="clearImageBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0">
+                <button type="button" id="clearImageBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0 whitespace-nowrap">
                   移除圖片 / 重新上傳
                 </button>
               </div>
@@ -139,11 +139,11 @@
         <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
           <label class="block text-sm font-medium text-zinc-300">歌單文字內容（可直接貼上文字，或由上方圖片自動辨識填入）</label>
           <div class="flex items-center gap-4">
-            <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer">
+            <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer whitespace-nowrap">
               <input id="dedupeCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
               自動去除重複曲目
             </label>
-            <button type="button" id="clearTextBtn" class="text-xs text-zinc-500 hover:text-zinc-300 underline cursor-pointer">
+            <button type="button" id="clearTextBtn" class="text-xs text-zinc-500 hover:text-zinc-300 underline cursor-pointer whitespace-nowrap">
               清空文字
             </button>
           </div>
@@ -166,11 +166,11 @@
             <h2 class="text-lg font-bold text-zinc-100">比對結果預覽（可切換版本或補搜）</h2>
             <p id="matchSummary" class="text-xs text-zinc-400"></p>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="selectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer">
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="selectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap">
               全選已匹配
             </button>
-            <button id="deselectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer">
+            <button id="deselectAllBtn" class="text-xs bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-3 py-1.5 rounded-lg cursor-pointer whitespace-nowrap">
               全部取消
             </button>
           </div>
@@ -183,11 +183,11 @@
         <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-4 space-y-4">
           <div class="flex flex-wrap items-center gap-4 border-b border-zinc-800 pb-3">
             <span class="text-xs font-semibold text-zinc-400">匯入目標：</span>
-            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer">
+            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer whitespace-nowrap">
               <input type="radio" name="exportMode" value="new" checked class="mr-2 accent-emerald-500" />
               建立新歌單
             </label>
-            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer">
+            <label class="inline-flex items-center text-sm text-zinc-200 cursor-pointer whitespace-nowrap">
               <input type="radio" name="exportMode" value="existing" class="mr-2 accent-emerald-500" />
               加入現有歌單
             </label>
@@ -197,7 +197,7 @@
           <div id="newPlaylistFields" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <input id="playlistNameInput" type="text" placeholder="輸入新歌單名稱"
               class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3.5 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500" />
-            <label class="inline-flex items-center text-xs text-zinc-300 cursor-pointer shrink-0">
+            <label class="inline-flex items-center text-xs text-zinc-300 cursor-pointer shrink-0 whitespace-nowrap">
               <input id="publicCheckbox" type="checkbox" class="mr-1.5 accent-emerald-500" />
               設為公開歌單
             </label>
@@ -209,7 +209,7 @@
               class="flex-1 bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-100 focus:outline-none focus:border-emerald-500">
               <option value="">載入歌單中...</option>
             </select>
-            <button id="refreshPlaylistsBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-2 rounded-lg text-xs transition cursor-pointer shrink-0">
+            <button id="refreshPlaylistsBtn" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-2 rounded-lg text-xs transition cursor-pointer shrink-0 whitespace-nowrap">
               重新整理列表
             </button>
           </div>
@@ -430,7 +430,6 @@
         .split(/\r?\n/)
         .map((line) => {
           let s = line.trim();
-          // 清理中/日文字元之間被誤插的多餘半形空格，保留英文單字間的空格
           s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
           s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
           return s;
@@ -456,7 +455,6 @@
       try {
         const processedDataUrl = await preprocessImageForOCR(file);
 
-        // 載入英文 (eng)、日文 (jpn)、繁體中文 (chi_tra) 三語模型
         const worker = await Tesseract.createWorker(['eng', 'jpn', 'chi_tra'], 1, {
           logger: (m) => {
             if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
@@ -594,10 +592,14 @@
         if (!res.ok) throw new Error('Token 已過期或未在白名單內');
         const user = await res.json();
         localStorage.setItem('spotify_user_id', user.id);
+        const displayName = escapeHtml(user.display_name || user.id);
         document.getElementById('authSection').innerHTML = `
-          <div class="flex items-center gap-3">
-            <span class="text-xs text-zinc-400">已登入：<strong class="text-emerald-400">${user.display_name || user.id}</strong></span>
-            <button onclick="logout()" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer">登出</button>
+          <div class="flex items-center gap-2 sm:gap-3 whitespace-nowrap shrink-0">
+            <span class="text-[11px] sm:text-xs text-zinc-400 inline-flex items-center">
+              <span class="hidden sm:inline">已登入：</span>
+              <strong class="text-emerald-400 max-w-[90px] sm:max-w-[160px] truncate inline-block align-bottom" title="${displayName}">${displayName}</strong>
+            </span>
+            <button onclick="logout()" class="text-[11px] sm:text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer whitespace-nowrap shrink-0">登出</button>
           </div>
         `;
         await loadUserPlaylists();
@@ -877,7 +879,7 @@
                     onkeydown="if(event.key==='Enter') retrySearch(${idx})"
                     class="flex-1 min-w-0 bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-emerald-500" />
                   <button id="retryBtn-${idx}" onclick="retrySearch(${idx})"
-                    class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0">
+                    class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer shrink-0 whitespace-nowrap">
                     重搜
                   </button>
                 </div>
