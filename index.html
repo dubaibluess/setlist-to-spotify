@@ -24,7 +24,7 @@
     <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 border-b border-zinc-800 pb-6 mb-6">
       <div class="min-w-0">
         <h1 class="text-2xl font-bold text-emerald-400 tracking-tight">Setlist to Spotify</h1>
-        <p class="text-sm text-zinc-400 mt-1">支援多張截圖批次辨識（英／日／繁中）、智慧濾除雜訊，一鍵匯入 Spotify</p>
+        <p class="text-sm text-zinc-400 mt-1">支援多張截圖高精度 OCR 辨識、純文字智慧清洗，一鍵匯入 Spotify</p>
       </div>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0 flex-nowrap overflow-x-auto">
         <button id="toggleSetupBtn" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full text-[11px] sm:text-xs transition cursor-pointer whitespace-nowrap shrink-0">
@@ -106,23 +106,35 @@
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
       </div>
 
-      <!-- Multi-Image OCR Dropzone & Paste Area -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
+      <!-- Multi-Image OCR Dropzone & Language Selector -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="block text-sm font-medium text-zinc-300">從歌單截圖辨識文字（支援一次多張圖片）</label>
-          <span class="text-xs text-zinc-500">英／日／繁中 · 自動優化黑底白字</span>
+
+          <!-- OCR 語言與增強模式控制列 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="ocrLangSelect" title="選擇對應語言可大幅減少漢字誤判"
+              class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500 cursor-pointer">
+              <option value="eng+jpn" selected>🎯 辨識語言：英 + 日文（最高精準度）</option>
+              <option value="eng+chi_tra">🇹🇼 辨識語言：英 + 繁體中文</option>
+              <option value="eng+jpn+chi_tra">🌐 辨識語言：英 + 日 + 繁中（三語全開）</option>
+            </select>
+            <label class="inline-flex items-center text-xs text-zinc-400 cursor-pointer whitespace-nowrap bg-zinc-900 border border-zinc-800 px-2.5 py-1 rounded-lg" title="針對手機截圖進行 3 倍超解析放大、銳利化與純黑白二值化">
+              <input id="ocrEnhanceCheckbox" type="checkbox" checked class="mr-1.5 accent-emerald-500" />
+              超解析銳利化
+            </label>
+          </div>
         </div>
 
         <div id="imageDropZone"
           class="relative border-2 border-dashed border-zinc-700 hover:border-emerald-500/70 bg-zinc-900/60 rounded-xl p-4 transition cursor-pointer text-center">
-          <!-- 加入 multiple 支援一次選取多張截圖 -->
           <input id="imageFileInput" type="file" accept="image/*" multiple class="hidden" />
 
           <div id="dropZonePrompt" class="py-2 space-y-1.5">
             <div class="text-sm text-zinc-200 font-medium">
               📋 點擊一次選取<strong>多張截圖</strong>，或直接按 <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">Ctrl+V</kbd> / <kbd class="px-1.5 py-0.5 text-xs bg-zinc-800 border border-zinc-700 rounded">⌘V</kbd> 連續貼上
             </div>
-            <p class="text-xs text-zinc-500">多張圖片會依序自動辨識並合併，截圖中的時間、按讚數與心得文字會自動過濾</p>
+            <p class="text-xs text-zinc-500">建議先裁掉多餘畫面只留歌單區塊；依語言選擇「英+日文」或「英+繁中」可避免字庫干擾</p>
           </div>
 
           <!-- Multi-Image Preview & OCR Progress -->
@@ -130,6 +142,9 @@
             <div class="flex items-center justify-between gap-2">
               <span id="ocrStatusText" class="text-xs font-medium text-emerald-400">準備辨識...</span>
               <div class="flex items-center gap-3 shrink-0">
+                <button type="button" id="reRunOcrBtn" class="hidden text-xs text-amber-400 hover:text-amber-300 underline cursor-pointer whitespace-nowrap">
+                  ↻ 用目前設定重新辨識
+                </button>
                 <button type="button" id="addMoreImagesBtn" class="text-xs text-emerald-400 hover:text-emerald-300 underline cursor-pointer whitespace-nowrap">
                   + 繼續新增圖片
                 </button>
@@ -427,7 +442,7 @@
       }
     });
 
-    // ====== 2. 多圖片批次排隊 OCR 辨識（英文 + 日文 + 繁體中文） ======
+    // ====== 2. 高精度影像前處理與多圖片批次 OCR 辨識 ======
     const imageDropZone = document.getElementById('imageDropZone');
     const imageFileInput = document.getElementById('imageFileInput');
     const dropZonePrompt = document.getElementById('dropZonePrompt');
@@ -436,18 +451,32 @@
     const ocrStatusText = document.getElementById('ocrStatusText');
     const ocrProgressBar = document.getElementById('ocrProgressBar');
     const setlistInput = document.getElementById('setlistInput');
+    const ocrLangSelect = document.getElementById('ocrLangSelect');
+    const ocrEnhanceCheckbox = document.getElementById('ocrEnhanceCheckbox');
+    const reRunOcrBtn = document.getElementById('reRunOcrBtn');
 
     let isOcrRunning = false;
     let ocrFileQueue = [];
+    let uploadedFilesHistory = [];
 
     imageDropZone.addEventListener('click', (e) => {
-      if (e.target.id === 'clearImageBtn') return;
+      if (['clearImageBtn', 'addMoreImagesBtn', 'reRunOcrBtn'].includes(e.target.id)) return;
       imageFileInput.click();
     });
 
     document.getElementById('addMoreImagesBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       imageFileInput.click();
+    });
+
+    reRunOcrBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isOcrRunning || uploadedFilesHistory.length === 0) return;
+      setlistInput.value = '';
+      ocrThumbnailStrip.innerHTML = '';
+      const filesToReprocess = [...uploadedFilesHistory];
+      uploadedFilesHistory = [];
+      enqueueImageFiles(filesToReprocess);
     });
 
     imageFileInput.addEventListener('change', (e) => {
@@ -494,8 +523,10 @@
     document.getElementById('clearImageBtn').addEventListener('click', (e) => {
       e.stopPropagation();
       ocrFileQueue = [];
+      uploadedFilesHistory = [];
       ocrThumbnailStrip.innerHTML = '';
       ocrPreviewBox.classList.add('hidden');
+      reRunOcrBtn.classList.add('hidden');
       dropZonePrompt.classList.remove('hidden');
       ocrProgressBar.style.width = '0%';
     });
@@ -504,38 +535,121 @@
       setlistInput.value = '';
     });
 
-    function preprocessImageForOCR(file) {
+    function preprocessImageForOCR(file, useSuperEnhance = true) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         const url = URL.createObjectURL(file);
         img.onload = () => {
           URL.revokeObjectURL(url);
-          const scale = img.width < 1000 ? 2 : 1.5;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const targetMinWidth = useSuperEnhance ? 1800 : 1200;
+          const scale = img.width < targetMinWidth ? Math.min(3.2, targetMinWidth / img.width) : 1.4;
+
+          const canvas = document.createElement('canvas');
+          const w = Math.round(img.width * scale);
+          const h = Math.round(img.height * scale);
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const imgData = ctx.getImageData(0, 0, w, h);
           const data = imgData.data;
 
           let totalLuma = 0;
-          const pixelCount = data.length / 4;
-          for (let i = 0; i < data.length; i += 4) {
-            totalLuma += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-          }
-          const isDarkBg = totalLuma / pixelCount < 128;
+          const pixelCount = w * h;
+          const grayBuf = new Float32Array(pixelCount);
 
-          for (let i = 0; i < data.length; i += 4) {
-            let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-            if (isDarkBg) gray = 255 - gray;
-            gray = (gray - 128) * 1.35 + 128;
-            gray = Math.max(0, Math.min(255, gray));
-            data[i] = data[i + 1] = data[i + 2] = gray;
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const luma = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            grayBuf[p] = luma;
+            totalLuma += luma;
           }
+
+          const meanLuma = totalLuma / pixelCount;
+          const isDarkBg = meanLuma < 128;
+
+          for (let p = 0; p < pixelCount; p++) {
+            grayBuf[p] = isDarkBg ? 255 - grayBuf[p] : grayBuf[p];
+          }
+
+          let processedGray = grayBuf;
+          if (useSuperEnhance) {
+            const sharpBuf = new Float32Array(pixelCount);
+            const amount = 0.65;
+            for (let y = 1; y < h - 1; y++) {
+              const rowOffset = y * w;
+              for (let x = 1; x < w - 1; x++) {
+                const idx = rowOffset + x;
+                const center = grayBuf[idx];
+                const neighbors =
+                  (grayBuf[idx - 1] + grayBuf[idx + 1] + grayBuf[idx - w] + grayBuf[idx + w]) * 0.25;
+                let val = center + amount * (center - neighbors);
+                sharpBuf[idx] = val < 0 ? 0 : val > 255 ? 255 : val;
+              }
+            }
+            processedGray = sharpBuf;
+          }
+
+          const hist = new Int32Array(256);
+          for (let p = 0; p < pixelCount; p++) {
+            hist[Math.round(processedGray[p])]++;
+          }
+          let sum = 0;
+          for (let t = 0; t < 256; t++) sum += t * hist[t];
+          let sumB = 0;
+          let wB = 0;
+          let maxVar = 0;
+          let threshold = 140;
+
+          for (let t = 0; t < 256; t++) {
+            wB += hist[t];
+            if (wB === 0) continue;
+            const wF = pixelCount - wB;
+            if (wF === 0) break;
+            sumB += t * hist[t];
+            const mB = sumB / wB;
+            const mF = (sum - sumB) / wF;
+            const betweenVar = wB * wF * (mB - mF) * (mB - mF);
+            if (betweenVar > maxVar) {
+              maxVar = betweenVar;
+              threshold = t;
+            }
+          }
+
+          const lowCut = threshold - 22;
+          const highCut = threshold + 22;
+          const span = Math.max(1, highCut - lowCut);
+
+          for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const g = processedGray[p];
+            let finalVal;
+            if (g <= lowCut) {
+              finalVal = 0;
+            } else if (g >= highCut) {
+              finalVal = 255;
+            } else {
+              finalVal = Math.round(((g - lowCut) / span) * 255);
+            }
+            data[i] = data[i + 1] = data[i + 2] = finalVal;
+            data[i + 3] = 255;
+          }
+
           ctx.putImageData(imgData, 0, 0);
-          resolve(canvas.toDataURL('image/png'));
+
+          const pad = 24;
+          const paddedCanvas = document.createElement('canvas');
+          paddedCanvas.width = w + pad * 2;
+          paddedCanvas.height = h + pad * 2;
+          const pCtx = paddedCanvas.getContext('2d');
+          pCtx.fillStyle = '#ffffff';
+          pCtx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
+          pCtx.drawImage(canvas, pad, pad);
+
+          resolve(paddedCanvas.toDataURL('image/png'));
         };
         img.onerror = reject;
         img.src = url;
@@ -547,15 +661,26 @@
         .split(/\r?\n/)
         .map((line) => {
           let s = line.trim();
+          if (!s) return '';
+
+          s = s.replace(/^[Oo](\d[\.\)\s])/, '0$1');
+          s = s.replace(/^[lI](\d[\.\)\s])/, '1$1');
+          s = s.replace(/^(\d{1,2})[,，]\s*/, '$1. ');
+
+          s = s.replace(/([\u30a0-\u30ff])[\-–—−ー]([\u30a0-\u30ff])/g, '$1ー$2');
+          s = s.replace(/([\u30a0-\u30ff])[\-–—−]$/g, '$1ー');
+
           s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
           s = s.replace(/([\u3040-\u30ff\u4e00-\u9fff])\s+([\u3040-\u30ff\u4e00-\u9fff])/g, '$1$2');
+
+          s = s.replace(/\s*([・〜～])\s*/g, '$1');
+
           return s;
         })
         .filter((line) => line.length > 0)
         .join('\n');
     }
 
-    // 將多張圖片加入佇列並依序辨識（共用同一個 Tesseract Worker 加速批次處理）
     function enqueueImageFiles(files) {
       if (typeof Tesseract === 'undefined') {
         return showStatus('OCR 引擎尚未載入完成，請稍候兩秒再試一次。', 'error');
@@ -563,9 +688,11 @@
 
       dropZonePrompt.classList.add('hidden');
       ocrPreviewBox.classList.remove('hidden');
+      reRunOcrBtn.classList.remove('hidden');
       hideStatus();
 
       for (const file of files) {
+        uploadedFilesHistory.push(file);
         const thumbUrl = URL.createObjectURL(file);
         const thumbWrapper = document.createElement('div');
         thumbWrapper.className = 'relative shrink-0 group';
@@ -585,18 +712,22 @@
     async function runOcrQueue() {
       if (ocrFileQueue.length === 0) return;
       isOcrRunning = true;
+
+      const selectedLangs = ocrLangSelect.value.split('+');
+      const useSuperEnhance = ocrEnhanceCheckbox.checked;
+
       ocrStatusText.className = 'text-xs font-medium text-emerald-400';
-      ocrStatusText.textContent = '正在載入英／日／繁中辨識模型...';
+      ocrStatusText.textContent = '正在載入高精度辨識引擎...';
       ocrProgressBar.style.width = '10%';
 
       let worker = null;
       let processedCount = 0;
 
       try {
-        worker = await Tesseract.createWorker(['eng', 'jpn', 'chi_tra'], 1, {
+        worker = await Tesseract.createWorker(selectedLangs, 1, {
           logger: (m) => {
             if (m.status === 'loading tesseract core' || m.status === 'loading language traineddata') {
-              ocrStatusText.textContent = '正在下載辨識模型（首次約 10～15 秒，多圖共用一次）...';
+              ocrStatusText.textContent = '正在載入所選語言模型（首次約 5～12 秒）...';
               ocrProgressBar.style.width = `${Math.max(15, Math.round((m.progress || 0) * 40))}%`;
             } else if (m.status === 'recognizing text') {
               const pct = 40 + Math.round((m.progress || 0) * 60);
@@ -605,14 +736,19 @@
           },
         });
 
+        await worker.setParameters({
+          tessedit_pageseg_mode: '6',
+          preserve_interword_spaces: '1',
+        });
+
         while (ocrFileQueue.length > 0) {
           const item = ocrFileQueue.shift();
           processedCount++;
           item.badgeEl.textContent = '辨識中...';
           item.badgeEl.className = 'badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-600';
-          ocrStatusText.textContent = `正在辨識第 ${processedCount} 張截圖（剩餘 ${ocrFileQueue.length} 張）...`;
+          ocrStatusText.textContent = `正在高精度辨識第 ${processedCount} 張截圖（剩餘 ${ocrFileQueue.length} 張）...`;
 
-          const processedDataUrl = await preprocessImageForOCR(item.file);
+          const processedDataUrl = await preprocessImageForOCR(item.file, useSuperEnhance);
           const { data } = await worker.recognize(processedDataUrl);
           const cleaned = cleanOcrText(data.text || '');
 
@@ -629,8 +765,8 @@
         }
 
         ocrProgressBar.style.width = '100%';
-        ocrStatusText.textContent = `✅ 全部 ${processedCount} 張截圖辨識完成！已合併填入下方歌單欄`;
-        showStatus(`已完成 ${processedCount} 張截圖辨識！系統將自動過濾穿插的非歌單雜訊，可直接點「僅整理並複製純文字」或「解析歌單並搜尋 Spotify 曲目」。`, 'success');
+        ocrStatusText.textContent = `✅ 全部 ${processedCount} 張截圖辨識完成！（若語言不符可切換上方選單後按「重新辨識」）`;
+        showStatus(`已完成 ${processedCount} 張截圖高精度辨識！若仍有個別錯字，可切換上方語言選單後點「↻ 用目前設定重新辨識」。`, 'success');
       } catch (err) {
         ocrStatusText.className = 'text-xs font-medium text-rose-400';
         ocrStatusText.textContent = '辨識發生錯誤：' + err.message;
@@ -816,32 +952,38 @@
       });
     });
 
-    // ====== 4. 智慧雜訊過濾 + 多樂團 Setlist 解析器 ======
+    // ====== 4. 強化版純文字 Setlist 清洗與智慧雜訊過濾解析器 ======
     function isNoiseLine(line) {
-      // 1) 網址、@帳號、#Hashtag（非標題型）
+      // 1) 網址、@帳號
       if (/https?:\/\/|www\.|^@/i.test(line)) return true;
       // 2) 手機狀態列時間或電量（例如 "22:11", "11:47 4G 55", "4G 85%"）
       if (/^\d{1,2}:\d{2}(\s|$)/.test(line)) return true;
       if (/^(?:4G|5G|LTE|Wi-?Fi|\d{1,3}%)\s*$/i.test(line)) return true;
-      // 3) 純數字或純符號（例如按讚數 "433"、"127"、"..."）
-      if (/^[\d\s,\.\/\-–—:;•·|]+$/.test(line)) return true;
+      // 3) 純符號（不再誤殺如 "1979"、"1000" 等純數字歌名，僅過濾純標點或帶逗號的社群數字如 "1,234"）
+      if (/^[\s,\.\/\-–—:;•·|]+$/.test(line)) return true;
+      if (/^\d{1,3}(?:,\d{3})+$/.test(line)) return true;
       // 4) 常見日期或巡演場次資訊行（例如 "2026.12.09", "2026/12/9", "2026年12月9日"）
       if (/^20\d{2}[\.\/年\-]\d{1,2}[\.\/月\-]\d{1,2}/.test(line)) return true;
       // 5) 社群互動關鍵字或場館/開演時間雜訊
       if (/^(?:OPEN|START|ADV|DOOR|TICKET|SET\s*LIST|セトリ|セットリスト)\s*[:：\/]/i.test(line)) return true;
       if (/(?:いいね|リポスト|返信|表示|件の返信|Views|Reposts|Likes|Bookmarks)$/i.test(line)) return true;
-      // 6) 單一無意義英文字母或 1 字元 OCR 誤判雜訊（排除單字歌名如「命」「風」「愛」等有意義漢字，過濾純符號/單個英數字）
+      // 6) 單一無意義英文字母或 1 碼數字雜訊（排除 2 位以上數字歌名與漢字歌名）
       if (/^[a-zA-Z0-9]$/.test(line)) return true;
-      // 7) 過長的句子（通常是推文心得或現場 Repo，而非歌名）
-      if (line.length > 65) return true;
-      // 8) 含有句號、驚嘆號結尾的完整心得長句（超過 22 字且以 。！!？? 結尾）
-      if (line.length > 22 && /[。！!？?]$/.test(line)) return true;
+      // 7) 過長的推文心得（放寬至 80 字，避免誤殺長英文歌名）
+      if (line.length > 80) return true;
+      // 8) 含有日文/中文句號「。」結尾的完整心得句子（不誤殺英文/日文歌名常見的 ! 或 ?）
+      if (line.length > 18 && /。$/.test(line)) return true;
 
       return false;
     }
 
     function parseSetlist(rawText, defaultArtist = '', dedupe = true, filterNoise = true) {
-      const lines = rawText.split(/\r?\n/);
+      // 先將零寬字元與全形空白正規化，避免貼上文字含有隱藏字元導致搜尋失敗
+      const normalizedText = rawText
+        .replace(/[\u200B-\u200D\uFEFF]/g, '')
+        .replace(/\u3000/g, ' ');
+
+      const lines = normalizedText.split(/\r?\n/);
       const parsedItems = [];
       const seen = new Set();
       let currentSectionArtist = defaultArtist;
@@ -860,18 +1002,23 @@
           continue;
         }
 
-        // 排除 SE、Encore、MC 等非曲目行
+        // 排除整行皆為 SE、Encore、MC 等非曲目行
         if (/^(SE|EN|ENCORE|MC|W-ENCORE)[\.\s:：\d]*$/i.test(line)) continue;
         if (/^SE[\.\s:：]/i.test(line)) continue;
 
-        // 智慧雜訊過濾（在剝除編號前先檢查一次時間/日期/數字雜訊）
         if (filterNoise && isNoiseLine(line)) continue;
 
-        // 移除開頭編號 (例如 "01.", "1)", "12 ", "M1.")
-        line = line.replace(/^M?\d+[\.\)\-:\s]+/i, '').trim();
+        // 剝除寫在同一行開頭的安可前綴（例如 "en1. 瓶に入れた手紙" 或 "Encore: スターフィッシュ"）
+        line = line.replace(/^(?:W-?ENCORE|ENCORE|EN)\d*[\.\)\-:\s]+/i, '').trim();
 
-        // 移除半形與全形括號內的現場備註
-        line = line.replace(/\s*[\(（][^\)）]*[\)）]\s*/g, ' ').trim();
+        // 移除開頭編號（支援 "01.", "1)", "M1.", "01、" 等，但保留如 "1979"、"24K Magic" 等歌名開頭數字）
+        line = line.replace(/^(?:M\d+[\.\)\-:\s]+|\d{1,2}[\.\)、:：\)]\s*)/i, '').trim();
+
+        // 移除括號內的現場備註，但保留常見合法歌曲副標 (feat. / Acoustic / Ver. / Remix / Pt.)
+        line = line
+          .replace(/\s*[\(（](?![^\)）]*(?:feat\.?|ft\.?|acoustic|ver\.?|version|remix|pt\.?|part|edit|mix))[^\)）]*[\)）]\s*/gi, ' ')
+          .trim();
+
         line = line.replace(/[\/／]+$/, '').trim();
 
         if (!line) continue;
@@ -880,15 +1027,18 @@
         let trackName = line;
         let trackArtist = currentSectionArtist;
 
-        const dashSplit = line.match(/^(.+?)\s+[\-–—]\s+(.+)$/);
-        const slashSplit = line.match(/^(.+?)\s+[\/／]\s+(.+)$/);
+        // 僅在「未指定預設樂團」時才自動以 " - " 或 " / " 拆解單行樂團，避免單團歌單的副標題被誤切
+        if (!defaultArtist) {
+          const dashSplit = line.match(/^(.+?)\s+[\-–—]\s+(.+)$/);
+          const slashSplit = line.match(/^(.+?)\s+[\/／]\s+(.+)$/);
 
-        if (dashSplit) {
-          trackName = dashSplit[1].trim();
-          trackArtist = dashSplit[2].trim();
-        } else if (slashSplit) {
-          trackArtist = slashSplit[1].trim();
-          trackName = slashSplit[2].trim();
+          if (dashSplit) {
+            trackName = dashSplit[1].trim();
+            trackArtist = dashSplit[2].trim();
+          } else if (slashSplit) {
+            trackArtist = slashSplit[1].trim();
+            trackName = slashSplit[2].trim();
+          }
         }
 
         const dedupeKey = `${trackName.toLowerCase()}||${trackArtist.toLowerCase()}`;
