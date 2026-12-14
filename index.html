@@ -187,6 +187,21 @@
           class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-3.5 text-sm font-mono focus:outline-none focus:border-emerald-500"></textarea>
       </div>
 
+      <!-- 即時解析結構預覽區（搜尋 Spotify 前預先確認歌名與樂團拆分結果） -->
+      <div id="liveParsePreviewBox" class="hidden bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-xs font-bold text-sky-400 shrink-0">🔍 即時解析預覽</span>
+            <span id="liveParseSummary" class="text-xs text-zinc-400 truncate"></span>
+          </div>
+          <button type="button" id="toggleLiveParseBtn" class="text-xs text-zinc-400 hover:text-zinc-200 underline cursor-pointer shrink-0 whitespace-nowrap">
+            收合預覽
+          </button>
+        </div>
+
+        <div id="liveParseList" class="max-h-60 overflow-y-auto divide-y divide-zinc-800/70 bg-zinc-950 border border-zinc-800/90 rounded-lg"></div>
+      </div>
+
       <!-- Action Buttons: Search Spotify OR Clean & Copy Text Only -->
       <div class="flex flex-col sm:flex-row gap-3">
         <button id="searchBtn" class="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:bg-zinc-700 disabled:text-zinc-500 text-zinc-950 font-bold py-3 px-4 rounded-xl text-sm transition cursor-pointer">
@@ -473,6 +488,7 @@
       e.stopPropagation();
       if (isOcrRunning || uploadedFilesHistory.length === 0) return;
       setlistInput.value = '';
+      updateLiveParsePreview();
       ocrThumbnailStrip.innerHTML = '';
       const filesToReprocess = [...uploadedFilesHistory];
       uploadedFilesHistory = [];
@@ -533,6 +549,7 @@
 
     document.getElementById('clearTextBtn').addEventListener('click', () => {
       setlistInput.value = '';
+      updateLiveParsePreview();
     });
 
     function preprocessImageForOCR(file, useSuperEnhance = true) {
@@ -756,6 +773,7 @@
             setlistInput.value = setlistInput.value.trim()
               ? `${setlistInput.value.trim()}\n${cleaned}`
               : cleaned;
+            updateLiveParsePreview();
             item.badgeEl.textContent = '✓ 完成';
             item.badgeEl.className = 'badge absolute bottom-1 right-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-zinc-950 font-bold';
           } else {
@@ -766,7 +784,7 @@
 
         ocrProgressBar.style.width = '100%';
         ocrStatusText.textContent = `✅ 全部 ${processedCount} 張截圖辨識完成！（若語言不符可切換上方選單後按「重新辨識」）`;
-        showStatus(`已完成 ${processedCount} 張截圖高精度辨識！若仍有個別錯字，可切換上方語言選單後點「↻ 用目前設定重新辨識」。`, 'success');
+        showStatus(`已完成 ${processedCount} 張截圖高精度辨識！可先在下方「即時解析預覽」確認歌名與樂團是否正確。`, 'success');
       } catch (err) {
         ocrStatusText.className = 'text-xs font-medium text-rose-400';
         ocrStatusText.textContent = '辨識發生錯誤：' + err.message;
@@ -954,31 +972,21 @@
 
     // ====== 4. 強化版純文字 Setlist 清洗與智慧雜訊過濾解析器 ======
     function isNoiseLine(line) {
-      // 1) 網址、@帳號
       if (/https?:\/\/|www\.|^@/i.test(line)) return true;
-      // 2) 手機狀態列時間或電量（例如 "22:11", "11:47 4G 55", "4G 85%"）
       if (/^\d{1,2}:\d{2}(\s|$)/.test(line)) return true;
       if (/^(?:4G|5G|LTE|Wi-?Fi|\d{1,3}%)\s*$/i.test(line)) return true;
-      // 3) 純符號（不再誤殺如 "1979"、"1000" 等純數字歌名，僅過濾純標點或帶逗號的社群數字如 "1,234"）
       if (/^[\s,\.\/\-–—:;•·|]+$/.test(line)) return true;
       if (/^\d{1,3}(?:,\d{3})+$/.test(line)) return true;
-      // 4) 常見日期或巡演場次資訊行（例如 "2026.12.09", "2026/12/9", "2026年12月9日"）
       if (/^20\d{2}[\.\/年\-]\d{1,2}[\.\/月\-]\d{1,2}/.test(line)) return true;
-      // 5) 社群互動關鍵字或場館/開演時間雜訊
       if (/^(?:OPEN|START|ADV|DOOR|TICKET|SET\s*LIST|セトリ|セットリスト)\s*[:：\/]/i.test(line)) return true;
       if (/(?:いいね|リポスト|返信|表示|件の返信|Views|Reposts|Likes|Bookmarks)$/i.test(line)) return true;
-      // 6) 單一無意義英文字母或 1 碼數字雜訊（排除 2 位以上數字歌名與漢字歌名）
       if (/^[a-zA-Z0-9]$/.test(line)) return true;
-      // 7) 過長的推文心得（放寬至 80 字，避免誤殺長英文歌名）
       if (line.length > 80) return true;
-      // 8) 含有日文/中文句號「。」結尾的完整心得句子（不誤殺英文/日文歌名常見的 ! 或 ?）
       if (line.length > 18 && /。$/.test(line)) return true;
-
       return false;
     }
 
     function parseSetlist(rawText, defaultArtist = '', dedupe = true, filterNoise = true) {
-      // 先將零寬字元與全形空白正規化，避免貼上文字含有隱藏字元導致搜尋失敗
       const normalizedText = rawText
         .replace(/[\u200B-\u200D\uFEFF]/g, '')
         .replace(/\u3000/g, ' ');
@@ -992,7 +1000,6 @@
         let line = rawLine.trim();
         if (!line) continue;
 
-        // 偵測樂團段落標題：【Hi-STANDARD】、[MONOEYES]、=== ELLEGARDEN ===、# ELLEGARDEN
         const bracketMatch = line.match(/^(?:【(.+?)】|\[(.+?)\]|={2,}\s*(.+?)\s*={2,}|#\s*(.+))$/);
         if (bracketMatch) {
           const headerText = (bracketMatch[1] || bracketMatch[2] || bracketMatch[3] || bracketMatch[4] || '').trim();
@@ -1002,23 +1009,16 @@
           continue;
         }
 
-        // 排除整行皆為 SE、Encore、MC 等非曲目行
         if (/^(SE|EN|ENCORE|MC|W-ENCORE)[\.\s:：\d]*$/i.test(line)) continue;
         if (/^SE[\.\s:：]/i.test(line)) continue;
 
         if (filterNoise && isNoiseLine(line)) continue;
 
-        // 剝除寫在同一行開頭的安可前綴（例如 "en1. 瓶に入れた手紙" 或 "Encore: スターフィッシュ"）
         line = line.replace(/^(?:W-?ENCORE|ENCORE|EN)\d*[\.\)\-:\s]+/i, '').trim();
-
-        // 移除開頭編號（支援 "01.", "1)", "M1.", "01、" 等，但保留如 "1979"、"24K Magic" 等歌名開頭數字）
         line = line.replace(/^(?:M\d+[\.\)\-:\s]+|\d{1,2}[\.\)、:：\)]\s*)/i, '').trim();
-
-        // 移除括號內的現場備註，但保留常見合法歌曲副標 (feat. / Acoustic / Ver. / Remix / Pt.)
         line = line
           .replace(/\s*[\(（](?![^\)）]*(?:feat\.?|ft\.?|acoustic|ver\.?|version|remix|pt\.?|part|edit|mix))[^\)）]*[\)）]\s*/gi, ' ')
           .trim();
-
         line = line.replace(/[\/／]+$/, '').trim();
 
         if (!line) continue;
@@ -1027,7 +1027,6 @@
         let trackName = line;
         let trackArtist = currentSectionArtist;
 
-        // 僅在「未指定預設樂團」時才自動以 " - " 或 " / " 拆解單行樂團，避免單團歌單的副標題被誤切
         if (!defaultArtist) {
           const dashSplit = line.match(/^(.+?)\s+[\-–—]\s+(.+)$/);
           const slashSplit = line.match(/^(.+?)\s+[\/／]\s+(.+)$/);
@@ -1053,6 +1052,80 @@
       }
       return parsedItems;
     }
+
+    // ====== 4.2 即時解析預覽區邏輯（Live Parse Preview） ======
+    const liveParsePreviewBox = document.getElementById('liveParsePreviewBox');
+    const liveParseSummary = document.getElementById('liveParseSummary');
+    const liveParseList = document.getElementById('liveParseList');
+    const toggleLiveParseBtn = document.getElementById('toggleLiveParseBtn');
+    let isLiveParseCollapsed = false;
+
+    function updateLiveParsePreview() {
+      const rawText = setlistInput.value;
+      if (!rawText.trim()) {
+        liveParsePreviewBox.classList.add('hidden');
+        liveParseList.innerHTML = '';
+        return;
+      }
+
+      const defaultArtist = document.getElementById('artistInput').value.trim();
+      const dedupe = document.getElementById('dedupeCheckbox').checked;
+      const filterNoise = document.getElementById('noiseFilterCheckbox').checked;
+
+      const items = parseSetlist(rawText, defaultArtist, dedupe, filterNoise);
+      liveParsePreviewBox.classList.remove('hidden');
+
+      if (items.length === 0) {
+        liveParseSummary.textContent = '目前文字尚未解析出有效曲目（可能皆被過濾或為標題行）';
+        liveParseList.innerHTML = `
+          <div class="px-3 py-2.5 text-xs text-zinc-500 text-center">
+            尚無可辨識的歌曲，請確認輸入內容或調整上方過濾勾選項目
+          </div>
+        `;
+        return;
+      }
+
+      const distinctArtists = new Set(items.map((i) => i.artistName).filter(Boolean));
+      const artistCountNote =
+        distinctArtists.size > 1
+          ? ` · 偵測到 ${distinctArtists.size} 組演出者`
+          : distinctArtists.size === 1
+          ? ` · 演出者：${Array.from(distinctArtists)[0]}`
+          : ' · 未指定演出者（建議填寫或用【團名】標註）';
+
+      liveParseSummary.textContent = `共拆出 ${items.length} 首曲目${artistCountNote}`;
+
+      liveParseList.innerHTML = items
+        .map((item, idx) => {
+          const num = String(idx + 1).padStart(2, '0');
+          const artistBadge = item.artistName
+            ? `<span class="text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-md truncate max-w-[140px] sm:max-w-[200px] shrink-0" title="${escapeHtml(item.artistName)}">${escapeHtml(item.artistName)}</span>`
+            : `<span class="text-[11px] bg-zinc-800 text-zinc-400 border border-zinc-700 px-2 py-0.5 rounded-md shrink-0">未指定樂團</span>`;
+
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-zinc-900/80">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono text-zinc-500 shrink-0">${num}.</span>
+                <span class="text-zinc-100 font-medium truncate" title="${escapeHtml(item.trackName)}">${escapeHtml(item.trackName)}</span>
+              </div>
+              ${artistBadge}
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    toggleLiveParseBtn.addEventListener('click', () => {
+      isLiveParseCollapsed = !isLiveParseCollapsed;
+      liveParseList.classList.toggle('hidden', isLiveParseCollapsed);
+      toggleLiveParseBtn.textContent = isLiveParseCollapsed ? '展開預覽' : '收合預覽';
+    });
+
+    // 綁定所有會影響解析結果的欄位即時刷新預覽
+    setlistInput.addEventListener('input', updateLiveParsePreview);
+    document.getElementById('artistInput').addEventListener('input', updateLiveParsePreview);
+    document.getElementById('dedupeCheckbox').addEventListener('change', updateLiveParsePreview);
+    document.getElementById('noiseFilterCheckbox').addEventListener('change', updateLiveParsePreview);
 
     // ====== 4.5 免登入一鍵整理並複製純文字歌單 ======
     async function generateAndCopyCleanText() {
